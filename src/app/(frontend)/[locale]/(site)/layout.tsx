@@ -2,6 +2,7 @@ import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { AdSlot } from "@/components/ads/AdSlot";
 import { StickyMobileAd } from "@/components/ads/StickyMobileAd";
+import { LivePopup } from "@/components/live/LivePopup";
 import { SocialFloater } from "@/components/social/SocialFloater";
 import { OneSignalLoader } from "@/components/push/OneSignalLoader";
 import { ONESIGNAL_APP_ID } from "@/lib/push/webSdk";
@@ -39,6 +40,7 @@ export default async function SiteLayout({ children, params }: Props) {
       <main className="flex-1">{children}</main>
       <Footer locale={locale} />
       <StickyMobileAd />
+      <LivePopup />
       <SocialFloater />
 
       {/* AdSense loader, exactly as Google provides it. React 19 hoists this
