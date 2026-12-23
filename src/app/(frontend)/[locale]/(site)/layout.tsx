@@ -6,6 +6,7 @@ import { LivePopup } from "@/components/live/LivePopup";
 import { SocialFloater } from "@/components/social/SocialFloater";
 import { OneSignalLoader } from "@/components/push/OneSignalLoader";
 import { ONESIGNAL_APP_ID } from "@/lib/push/webSdk";
+import { assertLocale } from "@/i18n/assertLocale";
 
 const adsenseClientId = process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID;
 
@@ -29,7 +30,7 @@ type Props = {
  * erased from the URL, so paths are unchanged.
  */
 export default async function SiteLayout({ children, params }: Props) {
-  const { locale } = await params;
+  const locale = assertLocale((await params).locale);
 
   return (
     <>

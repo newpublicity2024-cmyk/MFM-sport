@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { Config } from "@/payload-types";
 import { setRequestLocale } from "next-intl/server";
+import { assertLocale } from "@/i18n/assertLocale";
 import { getTranslations } from "next-intl/server";
 import {
   getArticles,
@@ -56,7 +57,7 @@ type Props = {
 };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { locale } = await params;
+  const locale = assertLocale((await params).locale);
   // Arabic is the only served locale (see Conventions); the fr/en variants
   // exist for the stored translations only and never reach a crawler.
   const title =
@@ -83,7 +84,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function HomePage({ params }: Props) {
-  const { locale } = await params;
+  const locale = assertLocale((await params).locale);
   setRequestLocale(locale);
 
   const [t, tArticle, tMatch, tComp] = await Promise.all([
