@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasArabic, ogLines, wrapWords } from "../ogText";
+import { clip, hasArabic, ogLines, wrapWords } from "../ogText";
 
 describe("ogText", () => {
   it("wraps on word boundaries", () => {
@@ -28,5 +28,20 @@ describe("ogText", () => {
   it("detects Arabic", () => {
     expect(hasArabic("MFM")).toBe(false);
     expect(hasArabic("MFM سبور")).toBe(true);
+  });
+});
+
+describe("clip", () => {
+  it("never cuts an emoji in half", () => {
+    const title = "a".repeat(159) + "⚽️🏆";
+    const out = clip(title, 160);
+    expect(Array.from(out)).toHaveLength(160);
+    expect(out.endsWith("⚽")).toBe(true);
+    expect(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(out)).toBe(false);
+  });
+
+  it("drops lone surrogates from the input", () => {
+    expect(clip("ok\uD83D", 10)).toBe("ok");
+    expect(clip("\uDC00ok", 10)).toBe("ok");
   });
 });

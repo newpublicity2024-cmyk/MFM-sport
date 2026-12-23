@@ -107,10 +107,49 @@ describe("fetchApi pause", () => {
     expect(isUncacheable(second)).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(1); // paused: no second call
 
+    // A must-have read still goes to fetch() (the Data Cache answers it when
+    // it can); here the mocked upstream refuses again, so it throws.
     await expect(fetchApi("/fixtures", { id: 3 }, { throwOnFailure: true })).rejects.toBeInstanceOf(
       ApiFootballUnavailableError,
     );
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("serves a must-have read during a per-minute pause instead of throwing", async () => {
+    const now = new Date().toUTCString();
+    const fixture = { fixture: { id: 7 } };
+    const fetchMock = vi
+      .fn()
+      // 1st call: the per-minute refusal that arms the pause.
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        statusText: "OK",
+        headers: new Headers({ date: now }),
+        json: async () => ({ errors: PER_MINUTE, response: [] }),
+      })
+      // 2nd call: what the Data Cache (or upstream) returns for the match page.
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        statusText: "OK",
+        headers: new Headers({ date: now }),
+        json: async () => ({ errors: [], response: [fixture] }),
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await fetchApi("/standings", { league: 1, season: 2026 });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // Optional read: skipped while paused.
+    expect(await fetchApi("/fixtures", { team: 1, last: 6 })).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // Must-have read: goes through and returns the fixture.
+    await expect(fetchApi("/fixtures", { id: 7 }, { throwOnFailure: true })).resolves.toEqual([
+      fixture,
+    ]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("keeps calling when the refusal is an old cached body", async () => {
@@ -176,5 +215,21 @@ describe("isSettledFixture", () => {
       expect(isSettledFixture(fx(s, 86400_000), NOON)).toBe(false);
     }
     expect(isSettledFixture(undefined, NOON)).toBe(false);
+  });
+});
+
+describe("getFixtureById id guard", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("returns null for a non-numeric id without calling upstream", async () => {
+    const { getFixtureById } = await import("../fixtures");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(getFixtureById(Number("zzprobe"))).resolves.toBeNull();
+    await expect(getFixtureById(-3)).resolves.toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

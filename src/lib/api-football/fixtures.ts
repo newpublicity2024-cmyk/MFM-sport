@@ -88,6 +88,11 @@ export const getFixturesByDate = cache((date: string): Promise<ApiFixture[]> => 
  */
 export const getFixtureById = cache(
   async (id: number): Promise<ApiFixture | null> => {
+    // A path like /ar/matches/abc arrives as NaN. Asking upstream for it costs
+    // a request and comes back as an "Id must be an integer" error, which
+    // throws below and serves a 5xx for a page that simply does not exist.
+    if (!Number.isSafeInteger(id) || id <= 0) return null;
+
     // 1. A settled match, from any tier, with a 30-day tolerance. Same URL as
     //    step 2, so it is the same Data Cache entry read with a longer
     //    tolerance: a finished match fetched once is then served for a month,

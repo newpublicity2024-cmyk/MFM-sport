@@ -1,5 +1,5 @@
 import { ImageResponse } from "next/og";
-import { ogLines } from "@/lib/seo/ogText";
+import { clip, ogLines } from "@/lib/seo/ogText";
 
 export const runtime = "edge";
 
@@ -23,8 +23,8 @@ const HEIGHT = 630;
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const title = (searchParams.get("title") || "MFM Sport").slice(0, 160);
-  const category = (searchParams.get("category") || "").slice(0, 60);
+  const title = clip(searchParams.get("title") || "MFM Sport", 160);
+  const category = clip(searchParams.get("category") || "", 60);
 
   // Built outside the try (react-hooks lint), but drawn by Satori inside it,
   // in arrayBuffer() below — so a drawing failure is still caught.
