@@ -37,7 +37,15 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: "*",
-        allow: "/",
+        // The longest matching rule wins, so these two beat the /api/ and
+        // /_next/ disallows below:
+        // - /api/og draws article and match share images. X (Twitter) and
+        //   LinkedIn honour robots.txt when they fetch og:image, so behind
+        //   "Disallow: /api/" those cards showed with no picture.
+        // - /_next/static/ is the CSS and JavaScript. Google renders pages
+        //   and asks that these never be blocked; blocked, it sees an
+        //   unstyled page and reports "page resources couldn't be loaded".
+        allow: ["/", "/api/og", "/_next/static/"],
         // The matches page's ?date= / ?league= links form an unbounded URL
         // space (every day links to seven more days, times every league);
         // crawlers walk it forever and each hit is a dynamic render. The

@@ -14,6 +14,15 @@ describe("robots.txt", () => {
     expect(disallow).not.toContain("/ar/matches");
   });
 
+  it("lets crawlers fetch share images and the site's CSS/JS despite the /api/ and /_next/ blocks", () => {
+    const allow = (everyone as { allow?: string | string[] }).allow as string[];
+    expect(allow).toContain("/api/og");
+    expect(allow).toContain("/_next/static/");
+    const disallow = everyone.disallow as string[];
+    expect(disallow).toContain("/api/");
+    expect(disallow).toContain("/_next/");
+  });
+
   it("lists Meta's and Anthropic's training crawlers, not the preview/assistant agents", () => {
     const agents = scrapers.userAgent as string[];
     expect(agents).toContain("meta-externalagent");
