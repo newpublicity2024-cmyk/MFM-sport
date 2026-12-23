@@ -171,7 +171,7 @@ function defaultRedis(): CacheRedis | null {
  * array is indistinguishable from "there is nothing today" — so every tier used
  * to keep it for the full TTL. A quota outage at 21:00 therefore left the
  * standings, the season lookup and the date lists empty for up to six hours
- * after the quota came back at midnight. A marked value is still returned to
+ * after the quota came back. A marked value is still returned to
  * the caller; it is simply never stored by the memo or by Redis.
  */
 const UNCACHEABLE = Symbol.for("mfm.cache.uncacheable");

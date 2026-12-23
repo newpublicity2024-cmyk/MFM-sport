@@ -64,8 +64,9 @@ export class ApiFootballUnavailableError extends Error {
  * Once the daily plan is spent, every further call still costs a round-trip
  * and a log line and returns the same refusal: on 22 December 2026 the quota
  * ran out around 09:00 UTC and about 25,000 refused calls followed before
- * midnight. The daily limit resets at 00:00 UTC, so an instance that sees the
- * refusal waits until then; a per-minute rate limit is waited out for a minute.
+ * midnight. An instance that sees a daily-limit refusal waits
+ * DAILY_LIMIT_PAUSE_MS before trying again; a per-minute rate limit is waited
+ * out for a minute.
  */
 export const RATE_LIMIT_PAUSE_MS = 60_000;
 
@@ -76,19 +77,25 @@ export function resetQuotaPause(): void {
   pause = null;
 }
 
-export function nextUtcMidnight(now: number): number {
-  const d = new Date(now);
-  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
-}
+/**
+ * How long a "daily request limit reached" refusal pauses this instance.
+ *
+ * API-Football does not say when the daily quota comes back, and on this
+ * account it does not come back at 00:00 UTC (refusals ran on past midnight on
+ * Dec 23, 2026). So instead of guessing a reset time, the instance stays quiet
+ * for 30 minutes and then lets one request through to see whether the quota is
+ * back: at most ~48 probes per instance per day.
+ */
+export const DAILY_LIMIT_PAUSE_MS = 30 * 60_000;
 
 /**
  * When a refusal should pause this instance, and until when — or null.
  *
- * Only a refusal produced TODAY counts. The Data Cache keeps whatever body
- * API-Football sent, refusals included, so just after midnight a fetch can be
- * answered by yesterday's cached refusal; letting that re-arm the pause would
- * keep the site dark for another whole day. The response's own `Date` header
- * tells the two apart: a cached body keeps the date it was produced on.
+ * Only a recent refusal counts. The Data Cache keeps whatever body
+ * API-Football sent, refusals included, so a fetch can be answered by an old
+ * cached refusal after the quota is back; letting that re-arm the pause would
+ * keep the site dark. The response's own `Date` header tells the two apart: a
+ * cached body keeps the date it was produced on.
  */
 export function quotaPauseUntil(
   errors: unknown,
@@ -98,18 +105,16 @@ export function quotaPauseUntil(
 ): number | null {
   const produced = responseDate ? Date.parse(responseDate) : NaN;
   if (Number.isNaN(produced)) return null;
-  const fresh = now - produced < RATE_LIMIT_PAUSE_MS;
-  const sameUtcDay =
-    new Date(produced).toISOString().slice(0, 10) === new Date(now).toISOString().slice(0, 10);
+  const age = now - produced;
 
   const errs =
     errors && typeof errors === "object" && !Array.isArray(errors)
       ? (errors as Record<string, unknown>)
       : {};
-  if (typeof errs.requests === "string" && errs.requests && sameUtcDay) {
-    return nextUtcMidnight(now);
+  if (typeof errs.requests === "string" && errs.requests && age < DAILY_LIMIT_PAUSE_MS) {
+    return produced + DAILY_LIMIT_PAUSE_MS;
   }
-  if ((status === 429 || (typeof errs.rateLimit === "string" && errs.rateLimit)) && fresh) {
+  if ((status === 429 || (typeof errs.rateLimit === "string" && errs.rateLimit)) && age < RATE_LIMIT_PAUSE_MS) {
     return produced + RATE_LIMIT_PAUSE_MS;
   }
   return null;
