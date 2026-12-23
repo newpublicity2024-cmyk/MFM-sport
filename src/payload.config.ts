@@ -1,4 +1,5 @@
 import { postgresAdapter } from '@payloadcms/db-postgres'
+import { withVerifiedSsl } from './lib/db/connectionString'
 import { BlocksFeature, FixedToolbarFeature, lexicalEditor, UploadFeature } from '@payloadcms/richtext-lexical'
 import { vercelBlobStorage } from '@payloadcms/storage-vercel-blob'
 import { ar } from '@payloadcms/translations/languages/ar'
@@ -148,7 +149,7 @@ export default buildConfig({
     // changes now go through reviewed migrations applied via `pnpm payload migrate`.
     push: false,
     pool: {
-      connectionString: process.env.DATABASE_URL,
+      connectionString: withVerifiedSsl(process.env.DATABASE_URL),
     },
   }),
   localization: {
