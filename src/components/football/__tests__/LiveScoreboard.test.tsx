@@ -6,6 +6,7 @@ const useFixtureMock = vi.fn();
 vi.mock("@/hooks/useFixture", () => ({ useFixture: (...args: unknown[]) => useFixtureMock(...args) }));
 
 import { LiveScoreboard } from "@/components/football/LiveScoreboard";
+import type { ApiFixture } from "@/lib/api-football/types";
 
 const messages = {
   match: {
@@ -24,13 +25,14 @@ function wrap(ui: React.ReactElement) {
   return render(<NextIntlClientProvider locale="en" messages={messages}>{ui}</NextIntlClientProvider>);
 }
 
-const baseFixture: any = {
+// Partial on purpose (no `timestamp`): the component reads `date`.
+const baseFixture = {
   fixture: { id: 7, date: "2026-05-04T20:00:00Z", status: { short: "1H", elapsed: 23, long: "" }, venue: null, referee: null },
   league: { id: 1, name: "L", logo: "", country: "", flag: null, season: 2025, round: "" },
   teams: { home: { id: 1, name: "H", logo: "", winner: null }, away: { id: 2, name: "A", logo: "", winner: null } },
   goals: { home: 1, away: 0 },
   score: { halftime: { home: null, away: null }, fulltime: { home: null, away: null }, extratime: { home: null, away: null }, penalty: { home: null, away: null } },
-};
+} as ApiFixture;
 
 describe("LiveScoreboard", () => {
   it("displays the live score and elapsed minute", () => {
@@ -53,7 +55,7 @@ describe("LiveScoreboard", () => {
   it("passes enabled=true and kickoffTs so the hook self-governs (stops itself at full time)", () => {
     // Polling cadence is now the hook's responsibility (it stops at FT and waits
     // for a scheduled kickoff), so the component always enables it + passes kickoff.
-    const finished: any = {
+    const finished: ApiFixture = {
       ...baseFixture,
       fixture: { ...baseFixture.fixture, status: { short: "FT", elapsed: 90, long: "" } },
     };
@@ -66,7 +68,7 @@ describe("LiveScoreboard", () => {
     expect(screen.getByText("FULL TIME")).toBeInTheDocument();
   });
 
-  const withStatus = (short: string, goals = { home: 0, away: 0 }): any => ({
+  const withStatus = (short: string, goals = { home: 0, away: 0 }): ApiFixture => ({
     ...baseFixture,
     fixture: { ...baseFixture.fixture, status: { short, elapsed: null, long: "" } },
     goals,
@@ -109,7 +111,7 @@ describe("LiveScoreboard", () => {
 
   it("no longer repeats the date and venue under the score (the details card has them)", () => {
     useFixtureMock.mockReturnValue({ fixture: null, isLoading: false, error: null });
-    const withVenue: any = { ...withStatus("NS"), fixture: { ...withStatus("NS").fixture, venue: { id: 1, name: "Stade X", city: "Rabat" }, referee: "R. Ref" } };
+    const withVenue: ApiFixture = { ...withStatus("NS"), fixture: { ...withStatus("NS").fixture, venue: { id: 1, name: "Stade X", city: "Rabat" }, referee: "R. Ref" } };
     const { container } = wrap(<LiveScoreboard initial={withVenue} locale="en" />);
     expect(container.textContent).not.toContain("Stade X");
     expect(container.textContent).not.toContain("R. Ref");
