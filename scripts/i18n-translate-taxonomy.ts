@@ -9,7 +9,7 @@
 import "dotenv/config";
 import fs from "node:fs";
 import path from "node:path";
-import { getPayload } from "payload";
+import { getPayload, type Payload } from "payload";
 import config from "../src/payload.config";
 
 function parseArgs(argv: string[]) {
@@ -29,7 +29,7 @@ type Term = { slug: string; ar: string; fr: string; en: string };
 type Author = { slug: string; ar: string; fr: string; en: string; bioAr: string; bioFr: string; bioEn: string };
 type TaxFile = { categories: Term[]; tags: Term[]; authors: Author[] };
 
-async function collectTerms(payload: any, collection: "categories" | "tags"): Promise<Term[]> {
+async function collectTerms(payload: Payload, collection: "categories" | "tags"): Promise<Term[]> {
   const out: Term[] = []; let page = 1, hasMore = true;
   while (hasMore) {
     const res = await payload.find({ collection, locale: "ar", page, limit: PAGE_SIZE, depth: 0, sort: "slug", overrideAccess: true });
@@ -38,7 +38,7 @@ async function collectTerms(payload: any, collection: "categories" | "tags"): Pr
   }
   return out;
 }
-async function collectAuthors(payload: any): Promise<Author[]> {
+async function collectAuthors(payload: Payload): Promise<Author[]> {
   const out: Author[] = []; let page = 1, hasMore = true;
   while (hasMore) {
     const res = await payload.find({ collection: "authors", locale: "ar", page, limit: PAGE_SIZE, depth: 0, sort: "slug", overrideAccess: true });
@@ -47,18 +47,18 @@ async function collectAuthors(payload: any): Promise<Author[]> {
   }
   return out;
 }
-async function findIdBySlug(payload: any, collection: "categories" | "tags" | "authors", slug: string) {
+async function findIdBySlug(payload: Payload, collection: "categories" | "tags" | "authors", slug: string) {
   const res = await payload.find({ collection, where: { slug: { equals: slug } }, limit: 1, depth: 0, overrideAccess: true });
   return res.docs[0]?.id ?? null;
 }
-async function runExport(payload: any) {
+async function runExport(payload: Payload) {
   const data: TaxFile = { categories: await collectTerms(payload, "categories"), tags: await collectTerms(payload, "tags"), authors: await collectAuthors(payload) };
   if (DRY_RUN) { log(`  [dry] categories=${data.categories.length} tags=${data.tags.length} authors=${data.authors.length}`); return; }
   fs.mkdirSync(path.dirname(FILE), { recursive: true });
   fs.writeFileSync(FILE, JSON.stringify(data, null, 2), "utf8");
   log(`  [export] ${FILE} (categories=${data.categories.length} tags=${data.tags.length} authors=${data.authors.length})`);
 }
-async function runImport(payload: any) {
+async function runImport(payload: Payload) {
   if (!fs.existsSync(FILE)) { console.error(`  [error] ${FILE} not found. Run i18n:taxonomy:export first.`); process.exit(1); }
   const data: TaxFile = JSON.parse(fs.readFileSync(FILE, "utf8"));
   let updated = 0, skipped = 0;

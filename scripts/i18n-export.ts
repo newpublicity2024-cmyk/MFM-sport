@@ -33,8 +33,8 @@ type Seg = { id: string; text: string };
 const log = (m: string) => console.log(m);
 
 function relName(name: unknown): string | null {
-  if (name && typeof name === "object" && "name" in (name as any)) {
-    return String((name as any).name ?? "").trim() || null;
+  if (name && typeof name === "object" && "name" in name) {
+    return String(name.name ?? "").trim() || null;
   }
   return null;
 }
@@ -71,19 +71,19 @@ async function main() {
       if (LIMIT !== null && processed >= LIMIT) { hasMore = false; break; }
       processed++;
 
-      const segments: Seg[] = extractSegments((art as any).body);
-      const fi = (art as any).featuredImage;
+      const segments: Seg[] = extractSegments(art.body);
+      const fi = art.featuredImage;
       const featuredImageId = fi && typeof fi === "object" ? fi.id : (fi ?? null);
 
       const fileData = {
-        schemaVersion: SCHEMA_VERSION, id, arSlug: String((art as any).slug ?? ""),
-        source: { title: String((art as any).title ?? ""), excerpt: String((art as any).excerpt ?? "") },
+        schemaVersion: SCHEMA_VERSION, id, arSlug: String(art.slug ?? ""),
+        source: { title: String(art.title ?? ""), excerpt: String(art.excerpt ?? "") },
         bodySegments: segments,
         meta: {
-          categoryNames: ((art as any).categories ?? []).map(relName).filter(Boolean) as string[],
-          tagNames: ((art as any).tags ?? []).map(relName).filter(Boolean) as string[],
-          authorName: relName((art as any).author),
-          publishedAt: (art as any).publishedAt ?? null,
+          categoryNames: (art.categories ?? []).map(relName).filter(Boolean) as string[],
+          tagNames: (art.tags ?? []).map(relName).filter(Boolean) as string[],
+          authorName: relName(art.author),
+          publishedAt: art.publishedAt ?? null,
           featuredImageId: featuredImageId ?? null,
         },
         target: { fr: emptyTarget(segments), en: emptyTarget(segments) },

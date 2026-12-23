@@ -13,12 +13,13 @@
 import "dotenv/config";
 import { getPayload } from "payload";
 import config from "../src/payload.config";
+import type { Article } from "../src/payload-types";
 
 type Payload = Awaited<ReturnType<typeof getPayload>>;
 
 const DEMO_PREFIX = "demo-";
 
-function lexicalParagraph(text: string, direction: "ltr" | "rtl" = "ltr") {
+function lexicalParagraph(text: string, direction: "ltr" | "rtl" = "ltr"): Article["body"] {
   return {
     root: {
       type: "root",
@@ -50,7 +51,7 @@ function lexicalParagraph(text: string, direction: "ltr" | "rtl" = "ltr") {
   };
 }
 
-async function seedAuthor(payload: Payload): Promise<string | number> {
+async function seedAuthor(payload: Payload): Promise<number> {
   const slug = `${DEMO_PREFIX}editorial-team`;
   const existing = await payload.find({
     collection: "authors",
@@ -258,16 +259,16 @@ function seedImageFor(index: number): string {
   return `/images/seed/articles/${n}.jpg`;
 }
 
-async function seedArticles(payload: Payload, authorId: string | number) {
+async function seedArticles(payload: Payload, authorId: number) {
   console.log("\n--- Seeding demo articles ---");
   const categories = await payload.find({
     collection: "categories",
     limit: 100,
     overrideAccess: true,
   });
-  const categoryIdBySlug = new Map<string, string | number>();
+  const categoryIdBySlug = new Map<string, number>();
   for (const c of categories.docs) {
-    categoryIdBySlug.set((c as any).slug, c.id);
+    categoryIdBySlug.set(c.slug, c.id);
   }
 
   const now = Date.now();
@@ -283,7 +284,7 @@ async function seedArticles(payload: Payload, authorId: string | number) {
       overrideAccess: true,
     });
     if (existing.docs[0]) {
-      if (!(existing.docs[0] as any).featuredImageUrl) {
+      if (!existing.docs[0].featuredImageUrl) {
         await payload.update({
           collection: "articles",
           id: existing.docs[0].id,
@@ -306,9 +307,9 @@ async function seedArticles(payload: Payload, authorId: string | number) {
         title: a.ar.title,
         slug,
         excerpt: a.ar.excerpt,
-        body: lexicalParagraph(a.ar.body, "rtl") as any,
-        author: authorId as any,
-        categories: categoryId ? [categoryId as any] : [],
+        body: lexicalParagraph(a.ar.body, "rtl"),
+        author: authorId,
+        categories: categoryId ? [categoryId] : [],
         status: "published",
         publishedAt,
         featuredImageUrl,
@@ -323,7 +324,7 @@ async function seedArticles(payload: Payload, authorId: string | number) {
       data: {
         title: a.fr.title,
         excerpt: a.fr.excerpt,
-        body: lexicalParagraph(a.fr.body, "ltr") as any,
+        body: lexicalParagraph(a.fr.body, "ltr"),
       },
       locale: "fr",
       overrideAccess: true,
@@ -335,7 +336,7 @@ async function seedArticles(payload: Payload, authorId: string | number) {
       data: {
         title: a.en.title,
         excerpt: a.en.excerpt,
-        body: lexicalParagraph(a.en.body, "ltr") as any,
+        body: lexicalParagraph(a.en.body, "ltr"),
       },
       locale: "en",
       overrideAccess: true,
@@ -355,9 +356,9 @@ async function resetDemo(payload: Payload) {
       overrideAccess: true,
     });
     for (const doc of res.docs) {
-      if ((doc as any).slug?.startsWith(DEMO_PREFIX)) {
+      if (doc.slug?.startsWith(DEMO_PREFIX)) {
         await payload.delete({ collection, id: doc.id, overrideAccess: true });
-        console.log(`  [deleted] ${collection}/${(doc as any).slug}`);
+        console.log(`  [deleted] ${collection}/${doc.slug}`);
       }
     }
   }

@@ -21,10 +21,11 @@
 import "dotenv/config";
 import { getPayload } from "payload";
 import config from "../src/payload.config";
+import type { Page } from "../src/payload-types";
 
 type Payload = Awaited<ReturnType<typeof getPayload>>;
 
-function paragraphBody(paragraphs: string[], direction: "ltr" | "rtl" = "rtl") {
+function paragraphBody(paragraphs: string[], direction: "ltr" | "rtl" = "rtl"): Page["body"] {
   return {
     root: {
       type: "root",
@@ -46,9 +47,9 @@ function paragraphBody(paragraphs: string[], direction: "ltr" | "rtl" = "rtl") {
   };
 }
 
-async function findBySlug(
+async function findBySlug<C extends "categories" | "competitions" | "clubs" | "pages">(
   payload: Payload,
-  collection: "categories" | "competitions" | "clubs" | "pages",
+  collection: C,
   slug: string
 ) {
   const res = await payload.find({
@@ -90,7 +91,7 @@ async function seedCategories(payload: Payload) {
     { name: "كأس العالم 2026", slug: "world-cup-2026" },
   ];
 
-  const parentMap = new Map<string, string | number>();
+  const parentMap = new Map<string, number>();
   for (const c of topLevel) {
     const existing = await findBySlug(payload, "categories", c.slug);
     if (existing) {
@@ -130,7 +131,7 @@ async function seedCategories(payload: Payload) {
       data: {
         name: c.name,
         slug: c.slug,
-        parent: parentMap.get(c.parent) as any,
+        parent: parentMap.get(c.parent),
       },
       locale: "ar",
       overrideAccess: true,
@@ -170,10 +171,10 @@ async function seedCompetitions(payload: Payload) {
     const existing = await findBySlug(payload, "competitions", c.slug);
     if (existing) {
       const patch: Record<string, unknown> = {};
-      if (!(existing as any).logoUrl) {
+      if (!existing.logoUrl) {
         patch.logoUrl = `https://media.api-sports.io/football/leagues/${c.apiFootballId}.png`;
       }
-      if ((existing as any).season !== c.season) {
+      if (existing.season !== c.season) {
         patch.season = c.season;
       }
       if (Object.keys(patch).length > 0) {
@@ -190,7 +191,7 @@ async function seedCompetitions(payload: Payload) {
       continue;
     }
 
-    let categoryId: string | number | undefined;
+    let categoryId: number | undefined;
     if (c.categorySlug) {
       const cat = await findBySlug(payload, "categories", c.categorySlug);
       categoryId = cat?.id;
@@ -205,7 +206,7 @@ async function seedCompetitions(payload: Payload) {
         apiFootballId: c.apiFootballId,
         season: c.season,
         country: c.country,
-        category: categoryId as any,
+        category: categoryId,
         logoUrl: `https://media.api-sports.io/football/leagues/${c.apiFootballId}.png`,
       },
       locale: "ar",
@@ -237,7 +238,7 @@ async function seedClubs(payload: Payload) {
   for (const c of clubs) {
     const existing = await findBySlug(payload, "clubs", c.slug);
     if (existing) {
-      if (!(existing as any).logoUrl) {
+      if (!existing.logoUrl) {
         await payload.update({
           collection: "clubs",
           id: existing.id,
@@ -259,7 +260,7 @@ async function seedClubs(payload: Payload) {
         country: c.country,
         venue: c.venue,
         logoUrl: c.logoUrl,
-        competitions: botola ? [botola.id as any] : [],
+        competitions: botola ? [botola.id] : [],
       },
       locale: "ar",
       overrideAccess: true,
@@ -381,7 +382,7 @@ async function seedPages(payload: Payload) {
         data: {
           title: p.title.ar,
           slug: p.slug,
-          body: paragraphBody(p.body.ar, "rtl") as any,
+          body: paragraphBody(p.body.ar, "rtl"),
         },
         locale: "ar",
         overrideAccess: true,
@@ -391,7 +392,7 @@ async function seedPages(payload: Payload) {
       await payload.update({
         collection: "pages",
         id: created.id,
-        data: { title: p.title.fr, body: paragraphBody(p.body.fr, "ltr") as any },
+        data: { title: p.title.fr, body: paragraphBody(p.body.fr, "ltr") },
         locale: "fr",
         overrideAccess: true,
       });
@@ -399,7 +400,7 @@ async function seedPages(payload: Payload) {
       await payload.update({
         collection: "pages",
         id: created.id,
-        data: { title: p.title.en, body: paragraphBody(p.body.en, "ltr") as any },
+        data: { title: p.title.en, body: paragraphBody(p.body.en, "ltr") },
         locale: "en",
         overrideAccess: true,
       });
@@ -411,7 +412,7 @@ async function seedPages(payload: Payload) {
     await payload.update({
       collection: "pages",
       id,
-      data: { title: p.title.ar, body: paragraphBody(p.body.ar, "rtl") as any },
+      data: { title: p.title.ar, body: paragraphBody(p.body.ar, "rtl") },
       locale: "ar",
       overrideAccess: true,
     });
@@ -420,7 +421,7 @@ async function seedPages(payload: Payload) {
     await payload.update({
       collection: "pages",
       id,
-      data: { title: p.title.fr, body: paragraphBody(p.body.fr, "ltr") as any },
+      data: { title: p.title.fr, body: paragraphBody(p.body.fr, "ltr") },
       locale: "fr",
       overrideAccess: true,
     });
@@ -429,7 +430,7 @@ async function seedPages(payload: Payload) {
     await payload.update({
       collection: "pages",
       id,
-      data: { title: p.title.en, body: paragraphBody(p.body.en, "ltr") as any },
+      data: { title: p.title.en, body: paragraphBody(p.body.en, "ltr") },
       locale: "en",
       overrideAccess: true,
     });
