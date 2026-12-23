@@ -15,7 +15,7 @@ type Props = {
   locale: string;
 };
 
-export function AuthorCard({ author, locale }: Props) {
+export function AuthorCard({ author }: Props) {
   const avatarUrl = getImageUrl(author.avatar, "thumbnail");
 
   return (

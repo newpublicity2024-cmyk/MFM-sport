@@ -35,13 +35,15 @@ vi.mock("next/link", () => ({
 
 // Mock MobileNav to avoid sheet / lucide-react chain
 vi.mock("../MobileNav", () => ({
-  MobileNav: ({ locale }: { locale: string }) => (
+  MobileNav: () => (
     <button data-testid="mobile-nav" aria-label="Menu" />
   ),
 }));
 
 // Mock BrandLogo to render a plain img the test can find by alt
 vi.mock("../BrandLogo", () => ({
+  // Test double: a plain <img> is the point of the mock.
+  // eslint-disable-next-line @next/next/no-img-element
   BrandLogo: () => <img src="/images/mfm-sport-logo.png" alt="MFM Sport" />,
 }));
 

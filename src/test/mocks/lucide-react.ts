@@ -1,5 +1,3 @@
-import React from "react";
-
 // Stub for lucide-react icons used in UI components
 const IconStub = () => null;
 
