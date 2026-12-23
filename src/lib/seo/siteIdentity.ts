@@ -75,3 +75,17 @@ export function homeJsonLd() {
     ],
   };
 }
+
+/**
+ * The share image for any page that has none of its own (home, listings,
+ * clubs, competitions). Without it the home page sent no og:image at all, so
+ * a shared link to the site showed as a bare line of text.
+ * Rendered by /api/og with the site slogan; regenerate the file if the card
+ * design changes.
+ */
+export const DEFAULT_OG_IMAGE = {
+  url: "/images/og-default.png",
+  width: 1200,
+  height: 630,
+  alt: HOME_TITLE_AR,
+} as const;

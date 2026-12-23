@@ -50,6 +50,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const description = `${home} ضد ${away} في ${league}. النتيجة المباشرة، التشكيلة، الأهداف وإحصائيات المباراة يوم ${kickoff}.`;
 
   const indexable = isIndexableFixture(fixture);
+  // The match card, drawn by /api/og (Arabic-safe). Before, match pages sent
+  // no og:image, so a shared match link had no picture.
+  const ogImage = `/api/og?title=${encodeURIComponent(`${home} ضد ${away}`)}&category=${encodeURIComponent(league)}`;
 
   return {
     title,
@@ -67,8 +70,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       url: `/${locale}/matches/${id}`,
       siteName: "MFM Sport",
       locale: "ar_MA",
+      images: [{ url: ogImage, width: 1200, height: 630 }],
     },
-    twitter: { card: "summary_large_image", title, description },
+    twitter: { card: "summary_large_image", title, description, images: [ogImage] },
   };
 }
 

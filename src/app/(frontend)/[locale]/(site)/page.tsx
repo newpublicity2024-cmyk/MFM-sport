@@ -30,7 +30,7 @@ import { NewsletterStrip } from "@/components/newsletter/NewsletterStrip";
 import { AdCarousel } from "@/components/ads/AdCarousel";
 import { getAds } from "@/lib/payload/ads";
 import { toHeroSlide, toLeagueCard } from "@/lib/home/cards";
-import { HOME_TITLE_AR, SITE_NAME, homeJsonLd } from "@/lib/seo/siteIdentity";
+import { DEFAULT_OG_IMAGE, HOME_TITLE_AR, SITE_NAME, homeJsonLd } from "@/lib/seo/siteIdentity";
 
 // Articles in the latest-news list. The desktop carousel pages through these
 // 4 at a time; the mobile slider swipes through them all. A chip's list is
@@ -68,7 +68,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     alternates: { canonical: `/${locale}` },
     title,
-    openGraph: { title, siteName: SITE_NAME, url: `/${locale}`, type: "website", locale: "ar_MA" },
+    // A page's openGraph replaces the layout's whole object, so the image is
+    // restated here.
+    openGraph: {
+      title,
+      siteName: SITE_NAME,
+      url: `/${locale}`,
+      type: "website",
+      locale: "ar_MA",
+      images: [DEFAULT_OG_IMAGE],
+    },
+    twitter: { card: "summary_large_image", title, images: [DEFAULT_OG_IMAGE.url] },
   };
 }
 
