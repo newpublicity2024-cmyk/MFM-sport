@@ -3,6 +3,7 @@ import type { NextConfig } from 'next'
 import createNextIntlPlugin from 'next-intl/plugin'
 import path from 'path'
 import { fileURLToPath } from 'url'
+import { CSP_ENFORCED, CSP_REPORT_ONLY } from './src/lib/security/csp'
 
 const __filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(__filename)
@@ -10,6 +11,10 @@ const dirname = path.dirname(__filename)
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts')
 
 const nextConfig: NextConfig = {
+  // Every response said "x-powered-by: Next.js, Payload" — a free hint for
+  // anyone matching the site against framework advisories. withPayload adds
+  // that header itself unless this is false.
+  poweredByHeader: false,
   images: {
     // Serve images directly without Vercel's optimizer.
     // Prevents exhausting the image-optimization quota (which made images fail to load).
@@ -65,6 +70,9 @@ const nextConfig: NextConfig = {
         key: "Strict-Transport-Security",
         value: "max-age=63072000; includeSubDomains; preload",
       },
+      // See src/lib/security/csp.ts for why one is enforced and one reports.
+      { key: "Content-Security-Policy", value: CSP_ENFORCED },
+      { key: "Content-Security-Policy-Report-Only", value: CSP_REPORT_ONLY },
     ]
     return [
       {
