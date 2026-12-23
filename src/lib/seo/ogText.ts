@@ -8,6 +8,19 @@
 // which puts the first word at the right edge where an Arabic reader starts.
 // Numbers and Latin words keep their own order inside each word.
 
+/**
+ * At most `max` characters, counted by code point, with no lone surrogate.
+ *
+ * `String.slice` counts UTF-16 units, so cutting a title that holds an emoji
+ * could keep half of it; Satori then fails with "Cannot read properties of
+ * undefined (reading 'codePointAt')" (seen once on 23 December 2026).
+ */
+export function clip(text: string, max: number): string {
+  return Array.from(text.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, ""))
+    .slice(0, max)
+    .join("");
+}
+
 /** Break `text` into lines of at most `maxChars` (a word longer than that gets its own line). */
 export function wrapWords(text: string, maxChars: number): string[][] {
   const words = text.split(/\s+/).filter(Boolean);

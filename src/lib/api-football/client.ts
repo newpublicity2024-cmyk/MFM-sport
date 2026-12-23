@@ -143,7 +143,15 @@ export async function fetchApi<T>(
     return failed("no API key configured");
   }
 
-  if (pause && Date.now() < pause.until) {
+  // The pause skips optional reads only. A read under `throwOnFailure` (the
+  // match page's own fixture) still goes to fetch(): the Next Data Cache
+  // answers it without an upstream call whenever it holds the response, which
+  // is most of the time. Short-circuiting here also skipped that cache, so
+  // every match page an instance rendered during a one-minute rate-limit
+  // pause threw: ~880 errors on 23 December 2026 for pages whose data was
+  // cached. When the cache misses, the read goes upstream as it did before the
+  // pause existed, and a refusal still throws (a 5xx, not a 404).
+  if (!throwOnFailure && pause && Date.now() < pause.until) {
     if (!pause.logged) {
       pause.logged = true;
       console.warn(
