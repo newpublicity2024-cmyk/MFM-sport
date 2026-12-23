@@ -6,6 +6,7 @@ import { setRequestLocale } from "next-intl/server";
 import { getTranslations } from "next-intl/server";
 import { onDemandOnly } from "@/lib/seo/isr";
 import { getFixtureById } from "@/lib/api-football/fixtures";
+import { ApiFootballUnavailableError } from "@/lib/api-football/client";
 import { MatchHeader } from "@/components/football/MatchHeader";
 import { MatchDetailsCard } from "@/components/football/MatchDetailsCard";
 import { MatchEvents } from "@/components/football/MatchEvents";
@@ -35,7 +36,19 @@ type Props = {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, id } = await params;
-  const fixture = await getFixtureById(Number(id));
+  let fixture: Awaited<ReturnType<typeof getFixtureById>>;
+  try {
+    fixture = await getFixtureById(Number(id));
+  } catch (error) {
+    // Upstream refused (quota or outage). The page itself throws on the same
+    // cached read and lands in ./error.tsx with a 5xx; metadata that throws
+    // too would skip that boundary. So give a bare title, kept out of the
+    // index, and let the page decide what the reader sees.
+    if (error instanceof ApiFootballUnavailableError) {
+      return { title: "MFM Sport", robots: { index: false, follow: true } };
+    }
+    throw error;
+  }
   // Raised here, before the response streams, so the 404 status is still
   // settable — see the same note in articles/[slug]/page.tsx.
   if (!fixture) notFound();

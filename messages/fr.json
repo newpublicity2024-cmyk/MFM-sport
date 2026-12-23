@@ -173,7 +173,11 @@
     "pollClosed": "Vote clos au coup d'envoi",
     "pollVotes": "votes",
     "pollError": "Vote non enregistré, réessayez",
-    "pollDraw": "Nul"
+    "pollDraw": "Nul",
+    "unavailableTitle": "Les détails de ce match ne sont pas disponibles pour le moment",
+    "unavailableBody": "Nous n'avons pas pu récupérer les données de ce match auprès de notre fournisseur de résultats. Réessayez dans un instant, ou parcourez les autres matchs.",
+    "retry": "Réessayer",
+    "allMatches": "Tous les matchs"
   },
   "competition": {
     "standings": "Classement",
