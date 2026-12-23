@@ -1,11 +1,12 @@
 import Image from "next/image";
 import { getImageUrl } from "@/lib/utils";
+import type { Author } from "@/payload-types";
 
 type Props = {
   author: {
     name: string;
     bio?: string | null;
-    avatar?: any;
+    avatar?: Author["avatar"];
     social?: {
       twitter?: string | null;
       facebook?: string | null;
@@ -15,7 +16,7 @@ type Props = {
   locale: string;
 };
 
-export function AuthorCard({ author, locale }: Props) {
+export function AuthorCard({ author }: Props) {
   const avatarUrl = getImageUrl(author.avatar, "thumbnail");
 
   return (

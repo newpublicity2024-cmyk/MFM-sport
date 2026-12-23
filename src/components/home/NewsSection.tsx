@@ -1,9 +1,10 @@
 import { ArticleGrid } from "@/components/articles/ArticleGrid";
+import type { ArticleCardData } from "@/components/articles/ArticleCard";
 import { SectionHeader } from "@/components/shared/SectionHeader";
 
 type Props = {
   title: string;
-  articles: any[];
+  articles: ArticleCardData[];
   locale: string;
   viewAllHref?: string;
   viewAllText?: string;

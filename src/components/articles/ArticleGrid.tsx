@@ -1,11 +1,11 @@
 import { Fragment } from "react";
-import { ArticleCard } from "./ArticleCard";
+import { ArticleCard, type ArticleCardData } from "./ArticleCard";
 import { AdSlot } from "@/components/ads/AdSlot";
 import { AdCarousel } from "@/components/ads/AdCarousel";
 import type { AdItem } from "@/lib/payload/ads";
 
 type Props = {
-  articles: any[];
+  articles: ArticleCardData[];
   locale: string;
   columns?: 2 | 3 | 4;
   withAds?: boolean;

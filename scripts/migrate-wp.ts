@@ -30,13 +30,60 @@
 import "dotenv/config";
 import crypto from "node:crypto";
 import path from "node:path";
-import { getPayload } from "payload";
+import { getPayload, type Payload } from "payload";
 import { JSDOM } from "jsdom";
 import {
   convertHTMLToLexical,
   editorConfigFactory,
 } from "@payloadcms/richtext-lexical";
 import config from "../src/payload.config";
+import type { Article } from "../src/payload-types";
+
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+
+type EditorConfig = Parameters<typeof convertHTMLToLexical>[0]["editorConfig"];
+type LexicalState = ReturnType<typeof convertHTMLToLexical> | Article["body"];
+
+/** The slices of the WordPress REST API (`/posts?_embed=1`) this script reads. */
+type WpTerm = {
+  id: number;
+  name: string;
+  slug?: string;
+  description?: string;
+  taxonomy?: string;
+};
+type WpUser = {
+  id: number;
+  name: string;
+  slug?: string;
+  description?: string;
+  /** Present when WP returned an error object instead of the embedded author. */
+  code?: string;
+};
+type WpPost = {
+  id: number;
+  slug: string;
+  date: string;
+  author?: number;
+  title?: { rendered?: string };
+  content?: { rendered?: string };
+  excerpt?: { rendered?: string };
+  _embedded?: {
+    "wp:term"?: WpTerm[][];
+    author?: WpUser[];
+    "wp:featuredmedia"?: { source_url?: string; alt_text?: string }[];
+  };
+};
+
+/** Loose view of a serialized Lexical node, for the placeholder rewrite. */
+type LexicalNodeLike = {
+  type?: unknown;
+  text?: unknown;
+  children?: unknown;
+  __dataUploadId?: unknown;
+};
 
 // ---------------------------------------------------------------------------
 // CLI flags
@@ -143,8 +190,8 @@ async function preflight(): Promise<void> {
       throw new Error(`WP probe ${probe} returned ${res.status}`);
     }
     log(`  [ok] WP API reachable: ${probe}`);
-  } catch (err: any) {
-    throw new Error(`WP API unreachable (${probe}): ${err.message}`);
+  } catch (err) {
+    throw new Error(`WP API unreachable (${probe}): ${(err as Error).message}`);
   }
 
   log(`  [ok] DATABASE_URL set, PAYLOAD_SECRET set`);
@@ -192,7 +239,7 @@ function filenameFromUrl(url: string): string {
  * Returns the Payload media ID, or null on any failure (logged).
  */
 async function ensureMedia(
-  payload: any,
+  payload: Payload,
   wpMediaUrl: string,
   opts: { alt?: string; mimetype?: string } = {},
 ): Promise<string | number | null> {
@@ -217,9 +264,9 @@ async function ensureMedia(
       mediaCache.set(url, existing.docs[0].id);
       return existing.docs[0].id;
     }
-  } catch (err: any) {
+  } catch (err) {
     // fall through to upload attempt
-    log(`    [media:lookup-error] ${url}: ${err.message}`);
+    log(`    [media:lookup-error] ${url}: ${(err as Error).message}`);
   }
 
   if (DRY_RUN) {
@@ -237,16 +284,16 @@ async function ensureMedia(
     if (!res.ok) {
       stats.imageFailures++;
       log(`    [media:download-fail] ${url} -> HTTP ${res.status}`);
-      mediaCache.set(url, "" as any); // sentinel? we use null below instead
+      mediaCache.set(url, ""); // sentinel? we use null below instead
       return null;
     }
     const headerMime = res.headers.get("content-type");
     mimetype = opts.mimetype ?? guessMime(url, headerMime);
     const ab = await res.arrayBuffer();
     buf = Buffer.from(ab);
-  } catch (err: any) {
+  } catch (err) {
     stats.imageFailures++;
-    log(`    [media:download-fail] ${url}: ${err.message}`);
+    log(`    [media:download-fail] ${url}: ${(err as Error).message}`);
     return null;
   }
 
@@ -269,9 +316,9 @@ async function ensureMedia(
     });
     mediaCache.set(url, created.id);
     return created.id;
-  } catch (err: any) {
+  } catch (err) {
     stats.imageFailures++;
-    log(`    [media:upload-fail] ${url}: ${err.message}`);
+    log(`    [media:upload-fail] ${url}: ${(err as Error).message}`);
     return null;
   }
 }
@@ -305,8 +352,8 @@ function once(
 }
 
 async function ensureCategory(
-  payload: any,
-  term: any,
+  payload: Payload,
+  term: WpTerm | null | undefined,
 ): Promise<string | number | null> {
   if (!term?.id || !term.name) return null;
   if (categoryMap.has(term.id)) return categoryMap.get(term.id)!;
@@ -339,16 +386,16 @@ async function ensureCategory(
       categoryMap.set(term.id, created.id);
       log(`  [created] Category "${term.name}" -> ${created.id}`);
       return created.id;
-    } catch (error: any) {
-      console.error(`  [error] Category "${term.name}": ${error.message}`);
+    } catch (error) {
+      console.error(`  [error] Category "${term.name}": ${(error as Error).message}`);
       return null;
     }
   });
 }
 
 async function ensureTag(
-  payload: any,
-  term: any,
+  payload: Payload,
+  term: WpTerm | null | undefined,
 ): Promise<string | number | null> {
   if (!term?.id || !term.name) return null;
   if (tagMap.has(term.id)) return tagMap.get(term.id)!;
@@ -376,16 +423,16 @@ async function ensureTag(
       });
       tagMap.set(term.id, created.id);
       return created.id;
-    } catch (error: any) {
-      console.error(`  [error] Tag "${term.name}": ${error.message}`);
+    } catch (error) {
+      console.error(`  [error] Tag "${term.name}": ${(error as Error).message}`);
       return null;
     }
   });
 }
 
 async function ensureAuthor(
-  payload: any,
-  user: any,
+  payload: Payload,
+  user: WpUser | null | undefined,
 ): Promise<string | number | null> {
   if (!user?.id || !user.name) return null;
   if (authorMap.has(user.id)) return authorMap.get(user.id)!;
@@ -414,8 +461,8 @@ async function ensureAuthor(
       authorMap.set(user.id, created.id);
       log(`  [created] Author "${user.name}" -> ${created.id}`);
       return created.id;
-    } catch (error: any) {
-      console.error(`  [error] Author "${user.name}": ${error.message}`);
+    } catch (error) {
+      console.error(`  [error] Author "${user.name}": ${(error as Error).message}`);
       return null;
     }
   });
@@ -431,7 +478,7 @@ async function ensureAuthor(
  * Returns { processedHtml, uploadedCount }.
  */
 async function processBodyImages(
-  payload: any,
+  payload: Payload,
   html: string,
 ): Promise<{ processedHtml: string; uploadedCount: number }> {
   if (!html) return { processedHtml: "", uploadedCount: 0 };
@@ -490,11 +537,11 @@ async function processBodyImages(
  *     fields: {},
  *   }
  */
-function replaceUploadPlaceholders(root: any): number {
+function replaceUploadPlaceholders(root: { children?: unknown } | null | undefined): number {
   if (!root || !Array.isArray(root.children)) return 0;
   let replaced = 0;
 
-  const newChildren: any[] = [];
+  const newChildren: unknown[] = [];
   for (const child of root.children) {
     const uploadId = extractPlaceholderUploadId(child);
     if (uploadId !== null) {
@@ -531,12 +578,14 @@ function replaceUploadPlaceholders(root: any): number {
  * We therefore also fall back to recognising a stringified marker pattern
  * inside the paragraph's first text child if no data attribute survived.
  */
-function extractPlaceholderUploadId(node: any): string | null {
-  if (!node || node.type !== "paragraph") return null;
+function extractPlaceholderUploadId(input: unknown): string | null {
+  if (!input) return null;
+  const node = input as LexicalNodeLike;
+  if (node.type !== "paragraph") return null;
   // Shape A: attribute survived on the paragraph itself.
   if (node.__dataUploadId) return String(node.__dataUploadId);
   // Shape B: children are empty but a single text node carries our marker.
-  const children = Array.isArray(node.children) ? node.children : [];
+  const children: LexicalNodeLike[] = Array.isArray(node.children) ? node.children : [];
   if (children.length === 1) {
     const c = children[0];
     if (c?.type === "text" && typeof c.text === "string") {
@@ -571,9 +620,9 @@ function encodePlaceholdersForLexical(html: string): string {
 // ---------------------------------------------------------------------------
 
 async function migrateArticle(
-  payload: any,
-  wpPost: any,
-  editorConfig: any,
+  payload: Payload,
+  wpPost: WpPost,
+  editorConfig: EditorConfig,
   migratedCount: { value: number },
   totalEstimate: number,
 ): Promise<void> {
@@ -593,7 +642,7 @@ async function migrateArticle(
 
     // Categories, tags, and author arrive inline via ?_embed=1. Create only
     // the taxonomies this article actually references.
-    const embeddedTerms: any[] = (wpPost._embedded?.["wp:term"] || []).flat();
+    const embeddedTerms: WpTerm[] = (wpPost._embedded?.["wp:term"] || []).flat();
     const categoryIds: (string | number)[] = [];
     const tagIds: (string | number)[] = [];
     for (const term of embeddedTerms) {
@@ -643,18 +692,18 @@ async function migrateArticle(
     stats.bodyImagesUploaded += uploadedCount;
 
     // 3. HTML -> Lexical
-    let lexicalState: any;
+    let lexicalState: LexicalState;
     try {
       const encodedHtml = encodePlaceholdersForLexical(processedHtml);
       lexicalState = convertHTMLToLexical({
         editorConfig,
         html: encodedHtml || "<p></p>",
-        JSDOM: JSDOM as any,
+        JSDOM,
       });
       stats.bodiesConverted++;
-    } catch (err: any) {
+    } catch (err) {
       console.error(
-        `  [body-convert-fail] ${newSlug}: ${err.message}. Falling back to empty body.`,
+        `  [body-convert-fail] ${newSlug}: ${(err as Error).message}. Falling back to empty body.`,
       );
       lexicalState = emptyLexicalState();
     }
@@ -689,10 +738,13 @@ async function migrateArticle(
           slug: newSlug,
           excerpt,
           body: lexicalState,
-          featuredImage: featuredImageId ?? undefined,
-          author: authorId,
-          categories: categoryIds,
-          tags: tagIds,
+          // The id maps are typed string | number for the --dry-run `dry-*` fake
+          // ids and mediaCache's "" failed-download sentinel; real ids are
+          // Payload numbers. Type-only casts: values pass through unchanged.
+          featuredImage: (featuredImageId ?? undefined) as number | undefined,
+          author: authorId as number,
+          categories: categoryIds as number[],
+          tags: tagIds as number[],
           status: "published",
           publishedAt: wpPost.date,
         },
@@ -723,15 +775,15 @@ async function migrateArticle(
         : "?";
       log(`[migrated ${migratedCount.value}/${totalEstimate} · ${pct}%]`);
     }
-  } catch (error: any) {
+  } catch (error) {
     stats.articleFailures++;
     console.error(
-      `  [error] Article "${wpPost.title?.rendered}" (${wpPost.id}): ${error.message}`,
+      `  [error] Article "${wpPost.title?.rendered}" (${wpPost.id}): ${(error as Error).message}`,
     );
   }
 }
 
-function emptyLexicalState(): any {
+function emptyLexicalState(): Article["body"] {
   return {
     root: {
       type: "root",
@@ -755,7 +807,7 @@ function emptyLexicalState(): any {
   };
 }
 
-async function migrateArticles(payload: any, editorConfig: any) {
+async function migrateArticles(payload: Payload, editorConfig: EditorConfig) {
   log("\n--- Migrating Articles ---");
   const startPage = Math.max(1, Math.floor(OFFSET / BATCH_SIZE) + 1);
   const skipInFirstPage = OFFSET % BATCH_SIZE;
@@ -774,7 +826,7 @@ async function migrateArticles(payload: any, editorConfig: any) {
       throw new Error(`WP API error: ${res.status}`);
     }
 
-    const wpPosts: any[] = await res.json();
+    const wpPosts: WpPost[] = await res.json();
     const totalPages = parseInt(res.headers.get("x-wp-totalpages") || "1", 10);
     const reportedTotal = parseInt(res.headers.get("x-wp-total") || "0", 10);
     if (!totalEstimate && reportedTotal) totalEstimate = reportedTotal;

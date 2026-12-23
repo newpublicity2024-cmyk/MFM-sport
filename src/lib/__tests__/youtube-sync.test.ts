@@ -50,6 +50,11 @@ describe("fetchPlaylist", () => {
   });
 });
 
+// The argument shapes syncVideos actually passes to the fake.
+type FindArgs = { where?: { youtubeId?: { equals?: string }; playlist?: { equals?: string } } };
+type CreateArgs = { data: { youtubeId: string; playlist: string } };
+type IdArgs = { id: string | number };
+
 function fakePayload(existingByPlaylist: Record<string, string[]> = {}): {
   payload: SyncPayload;
   created: string[];
@@ -66,28 +71,30 @@ function fakePayload(existingByPlaylist: Record<string, string[]> = {}): {
     for (const yt of ids) rows.push({ id: nextId++, youtubeId: yt, playlist: pl });
   }
   const payload: SyncPayload = {
-    async find(args: any) {
+    async find(args: FindArgs) {
       const where = args.where ?? {};
-      if (where.youtubeId?.equals) {
-        const hit = rows.find((r) => r.youtubeId === where.youtubeId.equals);
+      const youtubeId = where.youtubeId?.equals;
+      if (youtubeId) {
+        const hit = rows.find((r) => r.youtubeId === youtubeId);
         return { docs: hit ? [hit] : [] };
       }
-      if (where.playlist?.equals) {
-        return { docs: rows.filter((r) => r.playlist === where.playlist.equals) };
+      const playlist = where.playlist?.equals;
+      if (playlist) {
+        return { docs: rows.filter((r) => r.playlist === playlist) };
       }
       // No where: the prune pass reads the whole table.
       return { docs: rows.slice() };
     },
-    async create(args: any) {
+    async create(args: CreateArgs) {
       created.push(args.data.youtubeId);
       rows.push({ id: nextId++, youtubeId: args.data.youtubeId, playlist: args.data.playlist });
       return {};
     },
-    async update(args: any) {
+    async update(args: IdArgs) {
       updated.push(args.id);
       return {};
     },
-    async delete(args: any) {
+    async delete(args: IdArgs) {
       deleted.push(args.id);
       return {};
     },

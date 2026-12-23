@@ -10,8 +10,9 @@
 import "dotenv/config";
 import fs from "node:fs";
 import path from "node:path";
-import { getPayload } from "payload";
+import { getPayload, type Payload } from "payload";
 import config from "../src/payload.config";
+import type { Article } from "../src/payload-types";
 import { extractSegments, buildTranslatedBody } from "../src/lib/i18n/lexical-translate";
 import { slugify, slugifyWithFallback } from "../src/lib/payload/slugify";
 
@@ -32,7 +33,20 @@ type Lang = (typeof LANGS)[number];
 type Seg = { id: string; text: string };
 const log = (m: string) => console.log(m);
 
-function validateFile(data: any): string[] {
+/** A translation work file, as validateFile() requires it to be. */
+type TargetBlock = { title: string; excerpt: string; slug: string; bodySegments: Seg[] };
+type WorkFile = {
+  schemaVersion: number;
+  id: string | number;
+  bodySegments: Seg[];
+  target: Record<Lang, TargetBlock>;
+};
+/** What a parsed file may actually hold before validation. */
+type UnvalidatedWorkFile = Partial<Omit<WorkFile, "target">> & {
+  target?: Partial<Record<Lang, Partial<TargetBlock>>>;
+};
+
+function validateFile(data: UnvalidatedWorkFile | null | undefined): string[] {
   const errs: string[] = [];
   if (data?.schemaVersion !== 1) errs.push(`schemaVersion != 1`);
   if (!data?.id) errs.push(`missing id`);
@@ -60,7 +74,7 @@ function validateFile(data: any): string[] {
 }
 
 /** Per-locale unique slug: append -2, -3, ... on collision with another article. */
-async function uniqueLocalizedSlug(payload: any, base: string, locale: Lang, selfId: string | number): Promise<string> {
+async function uniqueLocalizedSlug(payload: Payload, base: string, locale: Lang, selfId: string | number): Promise<string> {
   let candidate = base, n = 1;
   while (n < 50) {
     const clash = await payload.find({
@@ -85,9 +99,9 @@ async function main() {
   // localized field yet (Phase A1 + the slug migration not applied), a
   // locale-scoped write would clobber the single shared Arabic slug — silent,
   // irreversible data loss. Refuse to run until slug is localized.
-  const slugField = (payload.collections.articles.config.fields as any[]).find(
-    (f) => f && f.name === "slug",
-  );
+  const slugField = (
+    payload.collections.articles.config.fields as Array<{ name?: string; localized?: boolean }>
+  ).find((f) => f && f.name === "slug");
   if (!slugField?.localized) {
     console.error(
       "[abort] articles.slug is not localized yet. Complete Phase A (make slug " +
@@ -104,9 +118,9 @@ async function main() {
   for (const file of files) {
     try {
       const filePath = path.join(DONE_DIR, file);
-      let data: any;
+      let data: WorkFile;
       try { data = JSON.parse(fs.readFileSync(filePath, "utf8")); }
-      catch (err: any) { invalid++; console.error(`  [parse-fail] ${file}: ${err.message}`); continue; }
+      catch (err) { invalid++; console.error(`  [parse-fail] ${file}: ${(err as Error).message}`); continue; }
 
       const problems = validateFile(data);
       if (problems.length) { invalid++; console.error(`  [invalid] ${file}:\n    - ${problems.join("\n    - ")}`); continue; }
@@ -116,7 +130,7 @@ async function main() {
       if (!arDoc) { missing++; console.error(`  [missing] article id ${id} (file ${file})`); continue; }
 
       // Re-check the file's source ids still match the live AR body.
-      const liveSegIds = extractSegments((arDoc as any).body).map((s) => s.id);
+      const liveSegIds = extractSegments(arDoc.body).map((s) => s.id);
       const fileSegIds = data.bodySegments.map((s: Seg) => s.id);
       if (liveSegIds.join("|") !== fileSegIds.join("|")) {
         invalid++; console.error(`  [stale] ${file}: AR body changed since export. Re-export this article.`); continue;
@@ -128,7 +142,7 @@ async function main() {
         for (const s of t.bodySegments as Seg[]) translatedById[s.id] = s.text;
 
         // reinject -> validateReinjection (structure unchanged) -> setDirection ltr.
-        const body = buildTranslatedBody((arDoc as any).body, translatedById, "ltr");
+        const body = buildTranslatedBody(arDoc.body, translatedById, "ltr");
 
         const base = slugifyWithFallback(slugify(t.slug) || t.title, String(id));
         const slug = await uniqueLocalizedSlug(payload, base, lang, id);
@@ -138,18 +152,17 @@ async function main() {
         await payload.update({
           collection: "articles", id, locale: lang,
           // body is a validated LexicalRoot; its `format: string` is wider than
-          // Payload's generated union but identical at runtime (consistent with
-          // the `(arDoc as any).body` reads above).
-          data: { title: t.title, excerpt: t.excerpt, slug, body: body as any },
+          // Payload's generated union but identical at runtime.
+          data: { title: t.title, excerpt: t.excerpt, slug, body: body as Article["body"] },
           overrideAccess: true,
         });
         log(`  [updated ${lang}] id=${id} slug=${slug}`);
       }
       imported++;
-    } catch (err: any) {
+    } catch (err) {
       // One bad article must not abort a 200-article bulk run.
       failed++;
-      console.error(`  [error] ${file}: ${err?.message ?? err}`);
+      console.error(`  [error] ${file}: ${(err as Error | undefined)?.message ?? err}`);
     }
   }
   log(`\n=== Import Complete ===\nArticles imported: ${imported}\nInvalid/skipped: ${invalid}\nMissing: ${missing}\nErrored: ${failed}`);

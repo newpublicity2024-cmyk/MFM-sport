@@ -42,7 +42,7 @@ import fs from "node:fs";
 import readline from "node:readline";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { getPayload } from "payload";
+import { getPayload, type Payload } from "payload";
 import { JSDOM } from "jsdom";
 import { convertHTMLToLexical, editorConfigFactory } from "@payloadcms/richtext-lexical";
 import config from "@payload-config";
@@ -316,8 +316,8 @@ async function revalidateAll() {
         ? `\n  [revalidate] sitemap + news-sitemap busted (${res.status})`
         : `\n  [revalidate] FAILED ${res.status} ${res.statusText} — sitemap stays stale up to 24h`,
     );
-  } catch (err: any) {
-    console.error(`\n  [revalidate] FAILED: ${err.message} — sitemap stays stale up to 24h`);
+  } catch (err) {
+    console.error(`\n  [revalidate] FAILED: ${(err as Error).message} — sitemap stays stale up to 24h`);
   }
 }
 
@@ -338,10 +338,13 @@ function shouldImport(item: WpItem, seen: Set<number>): boolean {
   return true;
 }
 
+type HtmlToLexicalArgs = Parameters<typeof convertHTMLToLexical>[0];
+type EditorConfig = HtmlToLexicalArgs["editorConfig"];
+
 async function drain(
   queue: WpItem[],
-  payload: any,
-  editorConfig: any,
+  payload: Payload,
+  editorConfig: EditorConfig,
   taxonomy: TaxonomyCache,
 ) {
   while (queue.length) {
@@ -356,8 +359,8 @@ async function drain(
 
 async function importOne(
   item: WpItem,
-  payload: any,
-  editorConfig: any,
+  payload: Payload,
+  editorConfig: EditorConfig,
   taxonomy: TaxonomyCache,
 ) {
   const ys = yearStat(resolvedYear(item));
@@ -404,15 +407,15 @@ async function importOne(
     const videoUrl = extractYouTubeUrl(item.contentHtml);
     if (videoUrl) { stats.videoPosts++; ys.video++; }
 
-    let lexical: any;
+    let lexical: ReturnType<typeof convertHTMLToLexical>;
     try {
-      lexical = convertHTMLToLexical({ editorConfig, html: htmlForBody, JSDOM: JSDOM as any });
+      lexical = convertHTMLToLexical({ editorConfig, html: htmlForBody, JSDOM });
       if (!lexical?.root?.children?.length) throw new Error("empty lexical root");
     } catch {
       lexical = convertHTMLToLexical({
         editorConfig,
         html: `<p>${escapeHtml(fallbackText)}</p>`,
-        JSDOM: JSDOM as any,
+        JSDOM,
       });
     }
 
@@ -429,9 +432,12 @@ async function importOne(
         slug,
         excerpt: stripToText(item.excerpt).slice(0, 300) || stripToText(cleanHtml).slice(0, 200),
         body: lexical,
-        author: authorId ?? undefined,
-        categories: categoryIds.filter(Boolean),
-        tags: tagIds.filter(Boolean),
+        // `author` is required; when no author row could be resolved Payload's
+        // validation rejects the create (caught below, counted as failed). The
+        // cast only keeps that existing behaviour expressible in the types.
+        author: (authorId ?? undefined) as number,
+        categories: categoryIds.filter((id): id is number => Boolean(id)),
+        tags: tagIds.filter((id): id is number => Boolean(id)),
         status: "published",
         publishedAt,
         wpPostId: item.wpPostId,
@@ -471,15 +477,15 @@ async function importOne(
         stats.redirects++;
       }
     }
-  } catch (err: any) {
+  } catch (err) {
     stats.failed++;
     ys.failed++;
-    console.error(`  [fail] #${item.wpPostId} ${item.slug?.slice(0, 40)}: ${err.message}`);
+    console.error(`  [fail] #${item.wpPostId} ${item.slug?.slice(0, 40)}: ${(err as Error).message}`);
   }
 }
 
 /** Slug is unique per locale; the archive contains genuine duplicate titles. */
-async function uniqueSlug(payload: any, base: string): Promise<string> {
+async function uniqueSlug(payload: Payload, base: string): Promise<string> {
   let candidate = base;
   for (let n = 2; n < 50; n++) {
     const hit = await payload.find({
@@ -495,7 +501,7 @@ async function uniqueSlug(payload: any, base: string): Promise<string> {
   return `${base}-${Date.now()}`;
 }
 
-async function loadImportedIds(payload: any): Promise<Set<number>> {
+async function loadImportedIds(payload: Payload): Promise<Set<number>> {
   const ids = new Set<number>();
   let page = 1;
   for (;;) {
@@ -518,10 +524,10 @@ async function loadImportedIds(payload: any): Promise<Set<number>> {
 /** Creates taxonomy rows on demand, memoised — the archive references the same
  *  few hundred categories/tags across 37k posts. */
 class TaxonomyCache {
-  private categories = new Map<string, any>();
-  private tags = new Map<string, any>();
-  private authors = new Map<string, any>();
-  constructor(private payload: any) {}
+  private categories = new Map<string, number | null>();
+  private tags = new Map<string, number | null>();
+  private authors = new Map<string, number | null>();
+  constructor(private payload: Payload) {}
 
   category(c: { nicename: string; name: string }) {
     return this.ensure("categories", this.categories, c.nicename, { name: c.name, slug: c.nicename });
@@ -535,7 +541,12 @@ class TaxonomyCache {
     return this.ensure("authors", this.authors, slug, { name: login, slug });
   }
 
-  private async ensure(collection: string, cache: Map<string, any>, key: string, data: any) {
+  private async ensure(
+    collection: "categories" | "tags" | "authors",
+    cache: Map<string, number | null>,
+    key: string,
+    data: { name: string; slug: string },
+  ) {
     if (cache.has(key)) return cache.get(key);
     if (DRY_RUN) { cache.set(key, null); return null; }
     const found = await this.payload.find({

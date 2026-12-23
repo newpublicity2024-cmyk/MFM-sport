@@ -27,7 +27,7 @@ function mockSlots(clientId: string, slotId: string) {
 describe("AdSlot", () => {
   beforeEach(() => {
     vi.resetModules();
-    (window as any).adsbygoogle = [];
+    window.adsbygoogle = [];
   });
 
   afterEach(() => {
@@ -70,7 +70,7 @@ describe("AdSlot", () => {
   it("calls adsbygoogle.push immediately when loading is eager", async () => {
     mockSlots("ca-pub-1234", "9999");
     const pushSpy = vi.fn();
-    (window as any).adsbygoogle = { push: pushSpy };
+    window.adsbygoogle = { push: pushSpy };
     const { AdSlot } = await import("../AdSlot");
     renderWithIntl(
       <AdSlot slotName="headerLeaderboard" format="leaderboard" loading="eager" />,
@@ -81,7 +81,7 @@ describe("AdSlot", () => {
   it("defers push until the slot intersects the viewport when loading is lazy", async () => {
     mockSlots("ca-pub-1234", "9999");
     const pushSpy = vi.fn();
-    (window as any).adsbygoogle = { push: pushSpy };
+    window.adsbygoogle = { push: pushSpy };
 
     let capturedCallback: IntersectionObserverCallback | null = null;
     class MockIntersectionObserver {
@@ -95,8 +95,8 @@ describe("AdSlot", () => {
         return [];
       }
     }
-    const originalIO = (globalThis as any).IntersectionObserver;
-    (globalThis as any).IntersectionObserver = MockIntersectionObserver;
+    const originalIO = globalThis.IntersectionObserver;
+    globalThis.IntersectionObserver = MockIntersectionObserver as unknown as typeof IntersectionObserver;
 
     try {
       const { AdSlot } = await import("../AdSlot");
@@ -120,7 +120,7 @@ describe("AdSlot", () => {
       );
       expect(pushSpy).toHaveBeenCalledTimes(1);
     } finally {
-      (globalThis as any).IntersectionObserver = originalIO;
+      globalThis.IntersectionObserver = originalIO;
     }
   });
 });

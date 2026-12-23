@@ -37,9 +37,9 @@ async function main() {
   });
 
   const imported = allArticles.docs.filter(
-    (a: any) => typeof a.slug === "string" && a.slug.startsWith("%"),
+    (a) => typeof a.slug === "string" && a.slug.startsWith("%"),
   );
-  const withImage = imported.filter((a: any) => a.featuredImage);
+  const withImage = imported.filter((a) => a.featuredImage);
   const withoutImage = imported.length - withImage.length;
 
   const allRedirects = await payload.find({
@@ -48,7 +48,7 @@ async function main() {
     depth: 0,
   });
   const importedRedirects = allRedirects.docs.filter(
-    (r: any) => typeof r.from === "string" && r.from.startsWith("/%"),
+    (r) => typeof r.from === "string" && r.from.startsWith("/%"),
   );
 
   console.log("=== Partial-import cleanup ===");
@@ -72,8 +72,8 @@ async function main() {
     try {
       await payload.delete({ collection: "articles", id: a.id });
       delA++;
-    } catch (err: any) {
-      console.error(`  [error] article ${a.id} (${a.slug}): ${err.message}`);
+    } catch (err) {
+      console.error(`  [error] article ${a.id} (${a.slug}): ${(err as Error).message}`);
     }
   }
 
@@ -83,8 +83,8 @@ async function main() {
     try {
       await payload.delete({ collection: "redirects", id: r.id });
       delR++;
-    } catch (err: any) {
-      console.error(`  [error] redirect ${r.id} (${r.from}): ${err.message}`);
+    } catch (err) {
+      console.error(`  [error] redirect ${r.id} (${r.from}): ${(err as Error).message}`);
     }
   }
 

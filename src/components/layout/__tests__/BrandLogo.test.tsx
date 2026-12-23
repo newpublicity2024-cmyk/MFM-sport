@@ -20,6 +20,8 @@ vi.mock("next/image", () => ({
     className?: string;
     priority?: boolean;
   }) => (
+    // Test double for next/image: a plain <img> is the point of the mock.
+    // eslint-disable-next-line @next/next/no-img-element
     <img
       src={src}
       alt={alt}

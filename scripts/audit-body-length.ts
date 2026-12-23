@@ -62,10 +62,10 @@ async function main() {
     crlfDelay: Infinity,
   });
 
-  let inItem = false, inContent = false, inExcerpt = false;
+  let inItem = false, inContent = false;
   let id: number | null = null;
   let slug = "", type = "", status = "", date = "", dateGmt = "", modified = "";
-  let content = "", excerpt = "", acf = "", acfMulti = "";
+  let content = "", acf = "", acfMulti = "";
   let lastMetaKey: string | null = null;
   let inMetaValue = false, capturingAcf = false;
   let multilineMetaValues = 0;
@@ -81,9 +81,9 @@ async function main() {
 
   for await (const line of rl) {
     if (line.includes("<item>")) {
-      inItem = true; inContent = false; inExcerpt = false;
+      inItem = true; inContent = false;
       id = null; slug = ""; type = ""; status = ""; date = ""; dateGmt = ""; modified = "";
-      content = ""; excerpt = ""; acf = ""; acfMulti = "";
+      content = ""; acf = ""; acfMulti = "";
       lastMetaKey = null; inMetaValue = false; capturingAcf = false;
       continue;
     }
@@ -143,10 +143,6 @@ async function main() {
     if (line.includes("<content:encoded>")) inContent = true;
     if (inContent) content += line + "\n";
     if (line.includes("</content:encoded>")) inContent = false;
-
-    if (line.includes("<excerpt:encoded>")) inExcerpt = true;
-    if (inExcerpt) excerpt += line + "\n";
-    if (line.includes("</excerpt:encoded>")) inExcerpt = false;
 
     // Two ACF readings of the same bytes.
     //

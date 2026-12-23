@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import type { Config } from "@/payload-types";
+import type { Competition, Config } from "@/payload-types";
 import Link from "next/link";
 import Image from "next/image";
 import { setRequestLocale, getTranslations } from "next-intl/server";
@@ -32,8 +32,8 @@ export default async function CompetitionsIndexPage({ params }: Props) {
   const tComp = await getTranslations({ locale, namespace: "competition" });
   const result = await getCompetitions(locale as Config["locale"]);
 
-  const leagues = result.docs.filter((c: any) => c.type === "league");
-  const cups = result.docs.filter((c: any) => c.type === "cup");
+  const leagues = result.docs.filter((c: Competition) => c.type === "league");
+  const cups = result.docs.filter((c: Competition) => c.type === "cup");
 
   return (
     <div className="container py-8">
@@ -43,7 +43,7 @@ export default async function CompetitionsIndexPage({ params }: Props) {
         <section className="mb-10">
           <h2 className="text-lg font-semibold mb-4 text-muted-foreground">{tComp("standings")}</h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-            {leagues.map((c: any) => (
+            {leagues.map((c: Competition) => (
               <CompetitionCard key={c.id} competition={c} locale={locale} />
             ))}
           </div>
@@ -54,7 +54,7 @@ export default async function CompetitionsIndexPage({ params }: Props) {
         <section>
           <h2 className="text-lg font-semibold mb-4 text-muted-foreground">{tComp("fixtures")}</h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-            {cups.map((c: any) => (
+            {cups.map((c: Competition) => (
               <CompetitionCard key={c.id} competition={c} locale={locale} />
             ))}
           </div>
@@ -64,7 +64,7 @@ export default async function CompetitionsIndexPage({ params }: Props) {
   );
 }
 
-function CompetitionCard({ competition, locale }: { competition: any; locale: string }) {
+function CompetitionCard({ competition, locale }: { competition: Competition; locale: string }) {
   const logoUrl = getEntityLogoUrl(competition);
   return (
     <Link

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import type { Config } from "@/payload-types";
+import type { Category, Config, Tag } from "@/payload-types";
 import { cache, Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -202,7 +202,7 @@ export default async function ArticlePage({ params }: Props) {
 
   // Get related articles from same categories
   const categoryIds = (article.categories || [])
-    .map((c: any) => (typeof c === "object" ? c.id : c))
+    .map((c: number | Category) => (typeof c === "object" ? c.id : c))
     .filter(Boolean);
 
   // Everything that depends only on the resolved article, in one round. These
@@ -250,7 +250,7 @@ export default async function ArticlePage({ params }: Props) {
         {/* Categories */}
         {article.categories && article.categories.length > 0 && (
           <div className="flex flex-wrap gap-2 mb-4">
-            {article.categories.map((cat: any) =>
+            {article.categories.map((cat: number | Category) =>
               typeof cat === "object" ? (
                 <CategoryBadge
                   key={cat.id}
@@ -335,7 +335,7 @@ export default async function ArticlePage({ params }: Props) {
               {t("tags")}
             </h3>
             <div className="flex flex-wrap gap-2">
-              {article.tags.map((tag: any) =>
+              {article.tags.map((tag: number | Tag) =>
                 typeof tag === "object" ? (
                   <Link key={tag.id} href={`/${locale}/tag/${tag.slug}`}>
                     <Badge variant="secondary" className="text-xs">

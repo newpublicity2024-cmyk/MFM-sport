@@ -3,7 +3,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { describe, it, expect, vi } from "vitest";
 
 vi.mock("@payloadcms/richtext-lexical/react", () => ({
-  RichText: ({ data }: { data: any }) => (
+  RichText: ({ data }: { data?: { root?: { children?: unknown[] } } }) => (
     <div data-testid="richtext" data-count={data?.root?.children?.length ?? 0} />
   ),
 }));

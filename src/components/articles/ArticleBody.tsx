@@ -1,8 +1,9 @@
+import type { ComponentProps } from "react";
 import { RichText } from "@payloadcms/richtext-lexical/react";
 import { articleJSXConverters } from "./richTextConverters";
 
 type Props = {
-  content: any;
+  content: ComponentProps<typeof RichText>["data"] | null | undefined;
 };
 
 export function ArticleBody({ content }: Props) {

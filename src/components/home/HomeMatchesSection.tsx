@@ -119,7 +119,7 @@ export function HomeMatchesSection({
     enabled: true,
   });
 
-  const dayFixtures = byDate[selectedDate] ?? [];
+  const dayFixtures = useMemo(() => byDate[selectedDate] ?? [], [byDate, selectedDate]);
 
   // Live scores only ever concern today's games.
   const merged = useMemo(() => {

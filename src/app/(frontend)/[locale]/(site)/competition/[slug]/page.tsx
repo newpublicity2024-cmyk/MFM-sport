@@ -41,7 +41,6 @@ export default async function CompetitionPage({ params }: Props) {
   if (!competition) notFound();
 
   const tComp = await getTranslations({ locale, namespace: "competition" });
-  const tMatch = await getTranslations({ locale, namespace: "match" });
 
   const leagueId = competition.apiFootballId;
   const { season, start: seasonStart } = await getCurrentSeason(leagueId, competition.season);

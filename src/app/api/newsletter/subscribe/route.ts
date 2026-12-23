@@ -45,7 +45,7 @@ export async function POST(request: Request) {
       await payload.update({
         collection: "subscribers",
         id: existing.docs[0].id,
-        data: { status: "pending", confirmToken, locale, confirmedAt: null as any },
+        data: { status: "pending", confirmToken, locale, confirmedAt: null },
       });
     } else {
       await payload.create({

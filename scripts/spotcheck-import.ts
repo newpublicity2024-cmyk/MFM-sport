@@ -30,6 +30,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { getPayload } from "payload";
 import config from "@payload-config";
+import type { Redirect } from "../src/payload-types";
 import { resolvePublishedAt, stripToText } from "../src/lib/seo/wpArchive";
 import { normalizeLegacyPath } from "../src/lib/seo/legacyPath";
 import { legacyPathFromLink } from "../src/lib/seo/wpArchive";
@@ -54,8 +55,11 @@ function readTag(line: string, tag: string): string | null {
 }
 
 /** Flatten a Lexical root to plain text, so it can be compared with the source. */
-function lexicalToText(node: any): string {
-  if (!node || typeof node !== "object") return "";
+type LexicalLike = { text?: unknown; children?: unknown; root?: { children?: unknown } };
+
+function lexicalToText(input: unknown): string {
+  if (!input || typeof input !== "object") return "";
+  const node = input as LexicalLike;
   let out = "";
   if (typeof node.text === "string") out += node.text + " ";
   const kids = node.children ?? node.root?.children;
@@ -130,7 +134,7 @@ async function main() {
       limit: 1,
       depth: 0,
     });
-    const doc: any = found.docs[0];
+    const doc = found.docs[0];
     if (!doc) { console.log(`  ${String(p.id).padEnd(8)}  MISSING — not imported`); failures++; continue; }
 
     const srcLen = stripToText(p.content.replace(/<\/?content:encoded>/g, "")).length;
@@ -141,7 +145,7 @@ async function main() {
     const from = rawFrom ? normalizeLegacyPath(rawFrom) : null;
     const redir = from
       ? await payload.find({ collection: "redirects", where: { from: { equals: from } }, limit: 1 })
-      : { docs: [] as any[] };
+      : { docs: [] as Redirect[] };
 
     const dateOk = String(doc.publishedAt).slice(0, 10) === p.iso.slice(0, 10);
     const redirOk = redir.docs.length > 0 && redir.docs[0].to === `/ar/articles/${doc.slug}`;

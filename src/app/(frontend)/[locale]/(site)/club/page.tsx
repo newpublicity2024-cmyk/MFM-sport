@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import type { Config } from "@/payload-types";
+import type { Club, Config } from "@/payload-types";
 import Link from "next/link";
 import Image from "next/image";
 import { setRequestLocale, getTranslations } from "next-intl/server";
@@ -34,7 +34,7 @@ export default async function ClubsIndexPage({ params }: Props) {
         <p className="text-muted-foreground">—</p>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-          {result.docs.map((club: any) => {
+          {result.docs.map((club: Club) => {
             const logoUrl = getEntityLogoUrl(club);
             return (
               <Link
