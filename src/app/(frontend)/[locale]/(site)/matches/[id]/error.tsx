@@ -7,17 +7,14 @@ import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 
 /**
- * What a reader sees when a match page cannot be built.
+ * What a reader sees when a match page fails during client-side navigation.
  *
- * Almost always the cause is API-Football refusing the match's own data (the
- * daily quota is spent and this fixture has no cached copy yet). Before this
- * boundary the error fell through to the locale-wide one, outside the site
- * layout: no header, no footer, and a generic "something went wrong".
- *
- * Sitting inside the site layout keeps the navigation, and the message says
- * what actually happened. The response stays a 5xx on purpose: it tells
- * search engines the page is temporarily down and to come back, rather than
- * indexing an empty match page.
+ * An API-Football refusal does not reach here: the page renders its own
+ * "unavailable" notice for that. And a server render that throws under ISR
+ * gets Vercel's static 500 page, never this boundary. What is left is an
+ * error while moving between pages in the browser; this boundary keeps the
+ * site's header and footer around the message, where the locale-wide one
+ * does not.
  */
 export default function MatchError({
   error,
