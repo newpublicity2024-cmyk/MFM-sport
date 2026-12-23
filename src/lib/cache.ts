@@ -143,6 +143,17 @@ function defaultRedis(): CacheRedis | null {
         new Redis({
           url: creds.url,
           token: creds.token,
+          // NOT "no-store" (the client's default). Next 16 treats a `no-store`
+          // fetch during an ISR render as a reason to give up static rendering:
+          // the page throws "Page changed from static to dynamic at runtime …
+          // no-store fetch https://….upstash.io/pipeline" and is rendered on
+          // every visit instead (≈25,000 such errors a week on match and
+          // competition pages, measured 22 December 2026). "default" counts as
+          // "no explicit cache config", which Next resolves to "auto no cache"
+          // at request time: the command is still sent every time, nothing is
+          // kept in the Data Cache, and the page stays ISR. See
+          // `hasNoExplicitCacheConfig` in next/dist/server/lib/patch-fetch.js.
+          cache: "default",
           retry: { retries: 1, backoff: () => 200 },
           // A factory, so each command gets its own fresh timer.
           signal: () => AbortSignal.timeout(REDIS_COMMAND_TIMEOUT_MS),
@@ -152,9 +163,41 @@ function defaultRedis(): CacheRedis | null {
   return _redis;
 }
 
+/**
+ * Marks a value as "do not remember this".
+ *
+ * `fetchApi` answers an upstream failure (exhausted quota, HTTP error, timeout)
+ * with an empty array so a homepage widget degrades instead of breaking. That
+ * array is indistinguishable from "there is nothing today" — so every tier used
+ * to keep it for the full TTL. A quota outage at 21:00 therefore left the
+ * standings, the season lookup and the date lists empty for up to six hours
+ * after the quota came back at midnight. A marked value is still returned to
+ * the caller; it is simply never stored by the memo or by Redis.
+ */
+const UNCACHEABLE = Symbol.for("mfm.cache.uncacheable");
+
+export function markUncacheable<T extends object>(value: T): T {
+  Object.defineProperty(value, UNCACHEABLE, { value: true, enumerable: false });
+  return value;
+}
+
+export function isUncacheable(value: unknown): boolean {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    (value as Record<symbol, unknown>)[UNCACHEABLE] === true
+  );
+}
+
 export type CacheOpts = {
   ttlSeconds: number;
   staleSeconds?: number;
+  /**
+   * Only values for which this returns true are stored (in the memo and in
+   * Redis). Lets a long-lived key hold settled data only — a finished match —
+   * while anything still moving is returned without being kept.
+   */
+  keepIf?: (value: unknown) => boolean;
   /**
    * Called with the age, in seconds, of the value being returned — 0 when it
    * was fetched fresh.
@@ -194,6 +237,11 @@ function parseEnvelope<T>(raw: unknown): Envelope<T> | null {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+function shouldKeep(value: unknown, opts: CacheOpts): boolean {
+  if (isUncacheable(value)) return false;
+  return opts.keepIf ? opts.keepIf(value) : true;
+}
+
 // Build a cachedJson bound to a specific redis client (or null = no cache).
 // Exported so tests can exercise every path with a fake client.
 export function makeCachedJson(redis: CacheRedis | null) {
@@ -202,6 +250,7 @@ export function makeCachedJson(redis: CacheRedis | null) {
     opts: CacheOpts,
     value: T,
   ): Promise<void> {
+    if (!shouldKeep(value, opts)) return;
     const ex = opts.ttlSeconds + (opts.staleSeconds ?? 0);
     try {
       await redis!.set(dataKey, { v: value, t: Date.now() }, { ex });
@@ -406,7 +455,7 @@ export function makeMemoizedJson(inner: CachedJson, deps: MemoDeps = {}): Cached
     const run = inner<T>(key, reportingOpts, fetcher).then(
       (value) => {
         inflight.delete(key);
-        remember(key, value, observedAge);
+        if (shouldKeep(value, opts)) remember(key, value, observedAge);
         return value;
       },
       (error) => {

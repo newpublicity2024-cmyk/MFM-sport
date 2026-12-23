@@ -30,6 +30,24 @@ import { TTL, STALE } from "./ttl";
  * body are separate passes, which is why the match page used to issue two
  * identical `/fixtures?id=` requests. The memo tier is what collapses those.
  */
+/** Statuses after which a fixture's record no longer changes. */
+const SETTLED_STATUSES = new Set(["FT", "AET", "PEN", "AWD", "WO", "CANC"]);
+
+/**
+ * Hours after kick-off before a finished fixture counts as settled. API-Football
+ * still corrects events and statistics for a while after the whistle.
+ */
+export const SETTLE_AFTER_KICKOFF_MS = 6 * 3600 * 1000;
+
+export function isSettledFixture(fx: ApiFixture | undefined, now = Date.now()): boolean {
+  if (!fx) return false;
+  if (!SETTLED_STATUSES.has(fx.fixture.status.short)) return false;
+  return now - fx.fixture.timestamp * 1000 > SETTLE_AFTER_KICKOFF_MS;
+}
+
+const allSettled = (value: unknown): boolean =>
+  Array.isArray(value) && value.length > 0 && value.every((fx) => isSettledFixture(fx as ApiFixture));
+
 function fixturesCached(
   key: string,
   opts: CacheOpts,
@@ -70,6 +88,21 @@ export const getFixturesByDate = cache((date: string): Promise<ApiFixture[]> => 
  */
 export const getFixtureById = cache(
   async (id: number): Promise<ApiFixture | null> => {
+    // 1. A settled match, from any tier, with a 30-day tolerance. Same URL as
+    //    step 2, so it is the same Data Cache entry read with a longer
+    //    tolerance: a finished match fetched once is then served for a month,
+    //    across instances, with no upstream call. Never throws — a refusal
+    //    cached during an outage must not be trusted for a month, so any
+    //    failure falls through to the short read, which retries upstream.
+    const settled = await fixturesCached(
+      `fx:${id}:settled`,
+      { ttlSeconds: TTL.FIXTURE_SETTLED, keepIf: allSettled },
+      { id },
+    );
+    if (isSettledFixture(settled[0])) return settled[0];
+
+    // 2. Upcoming, in play or just finished: the short read the live
+    //    scoreboard depends on.
     const fixtures = await fixturesCached(
       `fx:${id}`,
       { ttlSeconds: TTL.FIXTURE_BY_ID },
