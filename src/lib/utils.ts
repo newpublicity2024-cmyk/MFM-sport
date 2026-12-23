@@ -56,17 +56,29 @@ export function formatKickoffDateTime(date: string, locale: string): string {
   });
 }
 
+/**
+ * Structural view of a populated Payload upload (e.g. `Media`). Callers pass
+ * relationship values that may also be unpopulated (an id) or a bare string,
+ * so the helpers below take `unknown` and only read fields off objects.
+ */
+type ImageLike = {
+  url?: string | null;
+  alt?: string | null;
+  sizes?: Partial<Record<"thumbnail" | "card" | "hero", { url?: string | null } | undefined>> | null;
+};
+
 export function getImageUrl(
-  image: any,
+  image: unknown,
   size: "thumbnail" | "card" | "hero" = "card",
 ): string | null {
-  if (!image || typeof image === "string") return null;
-  return image.sizes?.[size]?.url || image.url || null;
+  if (!image || typeof image !== "object") return null;
+  const img = image as ImageLike;
+  return img.sizes?.[size]?.url || img.url || null;
 }
 
-export function getImageAlt(image: any): string {
-  if (!image || typeof image === "string") return "";
-  return image.alt || "";
+export function getImageAlt(image: unknown): string {
+  if (!image || typeof image !== "object") return "";
+  return (image as ImageLike).alt || "";
 }
 
 type WithLogo = { logo?: unknown; logoUrl?: string | null };

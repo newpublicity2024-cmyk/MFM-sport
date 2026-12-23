@@ -2,7 +2,8 @@
 export type ApiResponse<T> = {
   get: string;
   parameters: Record<string, string>;
-  errors: any[];
+  // API-Football sends `[]` when fine and an object of messages on failure.
+  errors: unknown[] | Record<string, unknown>;
   results: number;
   paging: { current: number; total: number };
   response: T;
@@ -53,7 +54,7 @@ export type ApiEvent = {
 };
 
 export type ApiLineup = {
-  team: { id: number; name: string; logo: string; colors: any };
+  team: { id: number; name: string; logo: string; colors: unknown };
   formation: string | null;
   startXI: { player: { id: number; name: string; number: number; pos: string } }[] | null;
   substitutes: { player: { id: number; name: string; number: number; pos: string } }[] | null;

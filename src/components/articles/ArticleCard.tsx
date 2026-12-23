@@ -2,16 +2,22 @@ import Image from "next/image";
 import Link from "next/link";
 import { CategoryBadge } from "@/components/shared/CategoryBadge";
 import { formatDate, getArticleHeroUrl, getImageAlt } from "@/lib/utils";
+import type { Article } from "@/payload-types";
+
+/** The subset of an Article doc the card renders. */
+export type ArticleCardData = {
+  id: number | string;
+  title: string;
+  slug: string;
+  featuredImage?: Article["featuredImage"];
+  featuredImageUrl?: string | null;
+  categories?: Article["categories"];
+  publishedAt?: string | null;
+  isVideo?: boolean | null;
+};
 
 type Props = {
-  article: {
-    title: string;
-    slug: string;
-    featuredImage?: any;
-    categories?: any[];
-    publishedAt?: string;
-    isVideo?: boolean;
-  };
+  article: Omit<ArticleCardData, "id">;
   locale: string;
   size?: "default" | "large";
 };

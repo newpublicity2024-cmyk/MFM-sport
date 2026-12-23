@@ -6,7 +6,7 @@ import { ar } from '@payloadcms/translations/languages/ar'
 import { en } from '@payloadcms/translations/languages/en'
 import { fr } from '@payloadcms/translations/languages/fr'
 import path from 'path'
-import { buildConfig } from 'payload'
+import { buildConfig, type Plugin } from 'payload'
 import { fileURLToPath } from 'url'
 import sharp from 'sharp'
 
@@ -40,7 +40,7 @@ if (!process.env.DATABASE_URL) {
   throw new Error('DATABASE_URL environment variable is required')
 }
 
-const plugins: any[] = []
+const plugins: Plugin[] = []
 if (process.env.BLOB_READ_WRITE_TOKEN) {
   const blobBase = blobBaseUrl()
   plugins.push(

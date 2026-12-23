@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import type { Config } from "@/payload-types";
+import type { Competition, Config } from "@/payload-types";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { getFixturesByDateForLeagues } from "@/lib/api-football/fixtures";
 import { getCompetitions, getOurLeagueIds } from "@/lib/payload/queries";
@@ -75,7 +75,7 @@ export default async function MatchesPage({ params, searchParams }: Props) {
       />
 
       <CompetitionFilter
-        competitions={competitionsResult.docs.map((c: any) => ({
+        competitions={competitionsResult.docs.map((c: Competition) => ({
           id: c.id,
           name: c.name,
           apiFootballId: c.apiFootballId,

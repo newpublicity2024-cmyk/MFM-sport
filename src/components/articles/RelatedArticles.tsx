@@ -1,7 +1,7 @@
-import { ArticleCard } from "./ArticleCard";
+import { ArticleCard, type ArticleCardData } from "./ArticleCard";
 
 type Props = {
-  articles: any[];
+  articles: ArticleCardData[];
   locale: string;
   title: string;
 };
