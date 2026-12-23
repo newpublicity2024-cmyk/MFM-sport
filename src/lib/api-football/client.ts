@@ -1,4 +1,5 @@
 import type { ApiResponse } from "./types";
+import { markUncacheable } from "@/lib/cache";
 
 const API_BASE = "https://v3.football.api-sports.io";
 
@@ -57,6 +58,67 @@ export class ApiFootballUnavailableError extends Error {
   }
 }
 
+/**
+ * How long one instance stops calling API-Football after it refuses for quota.
+ *
+ * Once the daily plan is spent, every further call still costs a round-trip
+ * and a log line and returns the same refusal: on 22 December 2026 the quota
+ * ran out around 09:00 UTC and about 25,000 refused calls followed before
+ * midnight. The daily limit resets at 00:00 UTC, so an instance that sees the
+ * refusal waits until then; a per-minute rate limit is waited out for a minute.
+ */
+export const RATE_LIMIT_PAUSE_MS = 60_000;
+
+let pause: { until: number; reason: string; logged: boolean } | null = null;
+
+/** For tests. */
+export function resetQuotaPause(): void {
+  pause = null;
+}
+
+export function nextUtcMidnight(now: number): number {
+  const d = new Date(now);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
+}
+
+/**
+ * When a refusal should pause this instance, and until when — or null.
+ *
+ * Only a refusal produced TODAY counts. The Data Cache keeps whatever body
+ * API-Football sent, refusals included, so just after midnight a fetch can be
+ * answered by yesterday's cached refusal; letting that re-arm the pause would
+ * keep the site dark for another whole day. The response's own `Date` header
+ * tells the two apart: a cached body keeps the date it was produced on.
+ */
+export function quotaPauseUntil(
+  errors: unknown,
+  status: number,
+  responseDate: string | null,
+  now: number,
+): number | null {
+  const produced = responseDate ? Date.parse(responseDate) : NaN;
+  if (Number.isNaN(produced)) return null;
+  const fresh = now - produced < RATE_LIMIT_PAUSE_MS;
+  const sameUtcDay =
+    new Date(produced).toISOString().slice(0, 10) === new Date(now).toISOString().slice(0, 10);
+
+  const errs =
+    errors && typeof errors === "object" && !Array.isArray(errors)
+      ? (errors as Record<string, unknown>)
+      : {};
+  if (typeof errs.requests === "string" && errs.requests && sameUtcDay) {
+    return nextUtcMidnight(now);
+  }
+  if ((status === 429 || (typeof errs.rateLimit === "string" && errs.rateLimit)) && fresh) {
+    return produced + RATE_LIMIT_PAUSE_MS;
+  }
+  return null;
+}
+
+function headerOf(res: Response, name: string): string | null {
+  return typeof res.headers?.get === "function" ? res.headers.get(name) : null;
+}
+
 export async function fetchApi<T>(
   endpoint: string,
   params: Record<string, string | number>,
@@ -66,10 +128,24 @@ export async function fetchApi<T>(
   const throwOnFailure =
     typeof opts === "object" && opts !== null && opts.throwOnFailure === true;
 
+  const failed = (reason: string): T[] => {
+    if (throwOnFailure) throw new ApiFootballUnavailableError(reason);
+    return markUncacheable([] as T[]);
+  };
+
   if (!apiKey) {
     console.warn(`[API-Football] No API_FOOTBALL_KEY configured — returning empty for ${endpoint}`);
-    if (throwOnFailure) throw new ApiFootballUnavailableError("no API key configured");
-    return [] as T[];
+    return failed("no API key configured");
+  }
+
+  if (pause && Date.now() < pause.until) {
+    if (!pause.logged) {
+      pause.logged = true;
+      console.warn(
+        `[API-Football] paused until ${new Date(pause.until).toISOString()} (${pause.reason}); no upstream calls from this instance until then`,
+      );
+    }
+    return failed(`paused: ${pause.reason}`);
   }
 
   const url = new URL(endpoint, API_BASE);
@@ -97,16 +173,14 @@ export async function fetchApi<T>(
     // a DNS/TLS failure lands here too. Both are "upstream unavailable".
     const reason = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
     console.error(`[API-Football] request failed for ${endpoint}: ${reason}`);
-    if (throwOnFailure) throw new ApiFootballUnavailableError(reason);
-    return [] as T[];
+    return failed(reason);
   }
 
   if (!res.ok) {
     console.error(`[API-Football] ${res.status} ${res.statusText} for ${endpoint}`);
-    if (throwOnFailure) {
-      throw new ApiFootballUnavailableError(`${res.status} ${res.statusText}`);
-    }
-    return [] as T[];
+    const until = quotaPauseUntil(null, res.status, headerOf(res, "date"), Date.now());
+    if (until) pause = { until, reason: `HTTP ${res.status}`, logged: false };
+    return failed(`${res.status} ${res.statusText}`);
   }
 
   const data: ApiResponse<T[]> = await res.json();
@@ -123,10 +197,9 @@ export async function fetchApi<T>(
     );
     // This is the branch a daily-quota exhaustion lands in: HTTP 200 with an
     // `errors` payload, which is exactly why it reads as an empty result.
-    if (throwOnFailure) {
-      throw new ApiFootballUnavailableError(JSON.stringify(errs));
-    }
-    return [] as T[];
+    const until = quotaPauseUntil(errs, res.status, headerOf(res, "date"), Date.now());
+    if (until) pause = { until, reason: JSON.stringify(errs), logged: false };
+    return failed(JSON.stringify(errs));
   }
 
   return (data.response ?? []) as T[];

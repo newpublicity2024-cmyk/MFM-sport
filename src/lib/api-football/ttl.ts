@@ -31,6 +31,14 @@ export const TTL = {
    */
   FIXTURE_BY_ID: 30,
 
+  /**
+   * One fixture that is over and settled (see `isSettledFixture`). It will not
+   * change again, so it is read with a 30-day tolerance. Most match-page views
+   * are of past matches reached from search and old links — each of those used
+   * to cost a fresh `/fixtures?id=` call every 30 seconds per page.
+   */
+  FIXTURE_SETTLED: 30 * 86400,
+
   /** All in-play fixtures. Feeds every client live poll; must stay short. */
   LIVE_ALL: 30,
 
