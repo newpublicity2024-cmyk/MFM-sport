@@ -8,9 +8,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ApiFootballUnavailableError,
+  DAILY_LIMIT_PAUSE_MS,
   RATE_LIMIT_PAUSE_MS,
   fetchApi,
-  nextUtcMidnight,
   quotaPauseUntil,
   resetQuotaPause,
 } from "../client";
@@ -23,13 +23,22 @@ const DAILY = { requests: "You have reached the request limit for the day" };
 const PER_MINUTE = { rateLimit: "Too many requests. Your rate limit is 300 requests per minute." };
 
 describe("quotaPauseUntil", () => {
-  it("pauses until 00:00 UTC on a daily-limit refusal produced today", () => {
+  it("pauses 30 minutes on a fresh daily-limit refusal, then lets one call probe", () => {
     const until = quotaPauseUntil(DAILY, 200, new Date(NOON).toUTCString(), NOON);
-    expect(until).toBe(Date.parse("2026-12-23T00:00:00Z"));
-    expect(until).toBe(nextUtcMidnight(NOON));
+    expect(until).toBe(NOON + DAILY_LIMIT_PAUSE_MS);
+    expect(DAILY_LIMIT_PAUSE_MS).toBe(30 * 60_000);
   });
 
-  it("ignores yesterday's refusal served from the Data Cache", () => {
+  it("does not wait for 00:00 UTC (the quota does not reset then on this account)", () => {
+    const late = Date.parse("2026-12-22T23:50:00Z");
+    expect(quotaPauseUntil(DAILY, 200, new Date(late).toUTCString(), late)).toBe(
+      late + DAILY_LIMIT_PAUSE_MS,
+    );
+  });
+
+  it("ignores an old refusal served from the Data Cache", () => {
+    const old = new Date(NOON - DAILY_LIMIT_PAUSE_MS - 1000).toUTCString();
+    expect(quotaPauseUntil(DAILY, 200, old, NOON)).toBeNull();
     const yesterday = new Date(NOON - 86400_000).toUTCString();
     expect(quotaPauseUntil(DAILY, 200, yesterday, NOON)).toBeNull();
   });
