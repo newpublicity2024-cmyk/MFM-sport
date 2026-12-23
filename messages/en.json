@@ -173,7 +173,11 @@
     "pollClosed": "Voting closed at kick-off",
     "pollVotes": "votes",
     "pollError": "Could not record your vote, try again",
-    "pollDraw": "Draw"
+    "pollDraw": "Draw",
+    "unavailableTitle": "This match's details aren't available right now",
+    "unavailableBody": "We couldn't get this match's data from our results provider. Try again in a little while, or browse the other matches.",
+    "retry": "Try again",
+    "allMatches": "All matches"
   },
   "competition": {
     "standings": "Standings",

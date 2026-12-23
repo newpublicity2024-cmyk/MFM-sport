@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 import { getTranslations } from "next-intl/server";
 import { onDemandOnly } from "@/lib/seo/isr";
 import { getFixtureById } from "@/lib/api-football/fixtures";
+import { ApiFootballUnavailableError } from "@/lib/api-football/client";
 import { MatchHeader } from "@/components/football/MatchHeader";
 import { MatchDetailsCard } from "@/components/football/MatchDetailsCard";
 import { MatchEvents } from "@/components/football/MatchEvents";
@@ -35,7 +37,18 @@ type Props = {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, id } = await params;
-  const fixture = await getFixtureById(Number(id));
+  let fixture: Awaited<ReturnType<typeof getFixtureById>>;
+  try {
+    fixture = await getFixtureById(Number(id));
+  } catch (error) {
+    // Upstream refused (quota or outage). The page renders an "unavailable"
+    // notice for this response, so keep it out of the index under a bare
+    // title rather than fail the whole render.
+    if (error instanceof ApiFootballUnavailableError) {
+      return { title: "MFM Sport", robots: { index: false, follow: true } };
+    }
+    throw error;
+  }
   // Raised here, before the response streams, so the 404 status is still
   // settable — see the same note in articles/[slug]/page.tsx.
   if (!fixture) notFound();
@@ -80,7 +93,28 @@ export default async function MatchPage({ params }: Props) {
   const { locale, id } = await params;
   setRequestLocale(locale);
 
-  const fixture = await getFixtureById(Number(id));
+  let fixture: Awaited<ReturnType<typeof getFixtureById>>;
+  try {
+    fixture = await getFixtureById(Number(id));
+  } catch (error) {
+    if (!(error instanceof ApiFootballUnavailableError)) throw error;
+    // API-Football refused this match's own data (daily quota spent) and no
+    // cached copy exists. Thrown, this became Vercel's bare English "This
+    // page couldn't load" (ISR renders never reach error.tsx): ~331 times on
+    // 23 Dec 2026. Rendered instead, the reader keeps the site and is told
+    // what happened. The metadata for this response is noindex (see
+    // generateMetadata), and `revalidate` retries within a minute.
+    const tu = await getTranslations({ locale, namespace: "match" });
+    return (
+      <div className="container flex min-h-[50vh] max-w-2xl flex-col items-center justify-center gap-4 py-8 text-center">
+        <h1 className="text-2xl font-bold">{tu("unavailableTitle")}</h1>
+        <p className="text-muted-foreground">{tu("unavailableBody")}</p>
+        <Link href={`/${locale}/matches`} className="rounded-md border px-4 py-2 hover:bg-muted">
+          {tu("allMatches")}
+        </Link>
+      </div>
+    );
+  }
   if (!fixture) notFound();
 
   const [t, tComp] = await Promise.all([
